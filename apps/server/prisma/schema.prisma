@@ -1,0 +1,164 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider     = "postgresql"
+  url          = env("DATABASE_URL")
+  relationMode = "prisma"
+}
+
+// ─── 사용자 ──────────────────────────────────────────────────────────────────
+
+/// 사용자 권한
+enum UserRole {
+  USER
+  ADMIN
+}
+
+/// 로그인 방식 — LAB = lab-system 계정 연동(연동 도메인 이메일), LOCAL = cmx-project 자체 계정
+enum AuthProvider {
+  LAB
+  LOCAL
+}
+
+model User {
+  /// PK
+  id           Int          @id @default(autoincrement())
+  /// 이메일 (unique, 소문자). 로그인 식별자
+  email        String       @unique
+  /// 이름 — LAB 사용자는 로그인할 때마다 lab-system 의 값으로 갱신
+  name         String
+  /// 로그인 방식 — LAB(lab-system 로그인 API 로 확인) / LOCAL(이 표의 비밀번호 해시로 확인)
+  provider     AuthProvider
+  /// bcrypt 해시 — LOCAL 만. LAB 은 null (lab-system 비밀번호는 저장하지 않는다)
+  passwordHash String?      @map("password_hash")
+  /// 권한 — USER / ADMIN (관리자: 모든 일정 편집 · 관리, 외부 계정 만들기)
+  role         UserRole     @default(USER)
+  /// 사용 여부. false 면 로그인 · 모든 API 거절
+  isActive     Boolean      @default(true) @map("is_active")
+  /// 마지막 로그인 시각
+  lastLoginAt  DateTime?    @map("last_login_at")
+  /// 레코드 생성 시각
+  createdAt    DateTime     @default(now()) @map("created_at")
+  /// 레코드 수정 시각
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+// ─── 일정 (Gantt) ─────────────────────────────────────────────────────────────
+// 표 이름은 lab-system 에서 옮겨 온 그대로 gantt_* 를 쓴다 (DOMAIN.md · ARCHITECTURE.md 와 같은 이름)
+
+model GanttPlan {
+  /// PK
+  id        Int       @id @default(autoincrement())
+  /// 일정 이름
+  name      String
+  /// 일정 시작일 — 근무일 인덱스 0 (비근무일이면 그 뒤 첫 근무일)
+  startDate DateTime  @map("start_date") @db.Date
+  /// 낙관적 잠금 — 작업 · 의존성 · 시작일이 바뀔 때마다 +1 (0 부터)
+  version   Int       @default(0)
+  /// 소유자 (users.id) — 만든 사람
+  ownerId   Int       @map("owner_id")
+  /// 삭제 표시 시각 (null = 살아 있음)
+  deletedAt DateTime? @map("deleted_at")
+  /// 레코드 생성 시각
+  createdAt DateTime  @default(now()) @map("created_at")
+  /// 레코드 수정 시각
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@index([ownerId])
+  @@map("gantt_plans")
+}
+
+model GanttTask {
+  /// 일정 (gantt_plans.id)
+  planId       Int       @map("plan_id")
+  /// 작업 id — 1~36자 [A-Za-z0-9_-]
+  id           String    @db.VarChar(36)
+  /// 상위 작업 id (null = 최상위)
+  parentId     String?   @map("parent_id") @db.VarChar(36)
+  /// 형제 간 순서 (fractional index, 문자열 코드 단위 비교)
+  sortKey      String    @map("sort_key")
+  /// 작업 이름 (0~200자)
+  name         String    @default("")
+  /// 자기 값: 모드 — auto / manual (요약 작업이 되어도 보관)
+  mode         String    @default("auto") @db.VarChar(10)
+  /// 자기 값: 기간 (근무일 수, 0 = 마일스톤)
+  duration     Int       @default(1)
+  /// 자기 값: 진척률 (0~100)
+  progress     Int       @default(0)
+  /// 자기 값: manual 작업이 정한 시작일 (auto 면 null)
+  manualStart  DateTime? @map("manual_start") @db.Date
+  /// 계산값: 시작일
+  startDate    DateTime  @map("start_date") @db.Date
+  /// 계산값: 화면 종료일 (포함, 마일스톤은 시작일과 같다)
+  endDate      DateTime  @map("end_date") @db.Date
+  /// 계산값: 기간 (리프 = duration, 요약 = 롤업 기간)
+  calcDuration Int       @map("calc_duration")
+  /// 계산값: 진척률 (리프 = progress, 요약 = 롤업 진척률)
+  calcProgress Int       @map("calc_progress")
+  /// 레코드 생성 시각
+  createdAt    DateTime  @default(now()) @map("created_at")
+  /// 레코드 수정 시각
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@id([planId, id])
+  @@map("gantt_tasks")
+}
+
+model GanttDependency {
+  /// 일정 (gantt_plans.id)
+  planId        Int      @map("plan_id")
+  /// 의존성 id — 1~36자 [A-Za-z0-9_-]
+  id            String   @db.VarChar(36)
+  /// 선행 작업 id
+  predecessorId String   @map("predecessor_id") @db.VarChar(36)
+  /// 후행 작업 id
+  successorId   String   @map("successor_id") @db.VarChar(36)
+  /// 타입 — FS / SS
+  type          String   @db.VarChar(2)
+  /// lag (근무일, 음수 = lead)
+  lag           Int      @default(0)
+  /// 레코드 생성 시각
+  createdAt     DateTime @default(now()) @map("created_at")
+  /// 레코드 수정 시각
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@id([planId, id])
+  @@map("gantt_dependencies")
+}
+
+model GanttMember {
+  /// PK
+  id        Int      @id @default(autoincrement())
+  /// 일정 (gantt_plans.id)
+  planId    Int      @map("plan_id")
+  /// 편집자 (users.id) — 편집 권한, LOCAL(외부) 사용자에게는 열람 권한도 된다
+  userId    Int      @map("user_id")
+  /// 레코드 생성 시각
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([planId, userId])
+  @@index([userId])
+  @@map("gantt_members")
+}
+
+// ─── 공휴일 ───────────────────────────────────────────────────────────────────
+
+model Holiday {
+  /// PK
+  id        Int      @id @default(autoincrement())
+  /// 날짜 (unique)
+  date      DateTime @unique @db.Date
+  /// 이름 (예: 설날, 대체공휴일(광복절))
+  name      String
+  /// 레코드 생성 시각
+  createdAt DateTime @default(now()) @map("created_at")
+  /// 레코드 수정 시각
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("holidays")
+}

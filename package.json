@@ -1,0 +1,29 @@
+{
+  "name": "cmx-project",
+  "private": true,
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "test": "turbo test",
+    "db:up": "pnpm --filter @plan/server db:up",
+    "db:push": "pnpm --filter @plan/server db:push",
+    "db:seed": "pnpm --filter @plan/server db:seed",
+    "test:e2e": "pnpm --filter @plan/server test:e2e"
+  },
+  "devDependencies": {
+    "prettier": "^3.9.10",
+    "turbo": "^2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "prisma",
+      "@prisma/engines",
+      "@prisma/client",
+      "esbuild",
+      "sharp",
+      "unrs-resolver"
+    ]
+  },
+  "packageManager": "pnpm@10.34.9"
+}
