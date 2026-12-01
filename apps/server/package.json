@@ -1,0 +1,51 @@
+{
+  "name": "@plan/server",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "postinstall": "prisma generate",
+    "dev": "ts-node src/lambda/functions/api-server/localhost.ts",
+    "lint": "tsc --noEmit -p tsconfig.json && tsc -p test/e2e/tsconfig.json",
+    "test": "vitest run",
+    "test:e2e": "pnpm db:up && vitest run -c vitest.e2e.config.mts",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:seed": "ts-node --transpile-only prisma/seed.ts",
+    "db:studio": "prisma studio"
+  },
+  "dependencies": {
+    "@aws-sdk/client-secrets-manager": "^3.1165.0",
+    "@plan/gantt": "workspace:*",
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/jwt": "^11.0.0",
+    "@nestjs/passport": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
+    "@nestjs/swagger": "^11.0.0",
+    "@prisma/client": "^6.19.3",
+    "@vendia/serverless-express": "^4.12.6",
+    "bcryptjs": "^3.0.3",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.1",
+    "dotenv": "^17.4.0",
+    "express": "^5.2.1",
+    "passport": "^0.7.0",
+    "passport-jwt": "^4.0.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  },
+  "devDependencies": {
+    "@swc/core": "^1.16.22",
+    "@types/aws-lambda": "^8.10.164",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "@types/passport-jwt": "^4.0.1",
+    "prisma": "^6.19.3",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.0",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^4.1.2"
+  }
+}
