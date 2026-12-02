@@ -14,13 +14,15 @@ const UNREACHABLE_LAB_URL = "http://127.0.0.1:9/api/v1";
 
 /** Secrets Manager · lab-system 으로 빠지는 경로를 여는 변수 */
 const DANGEROUS_ENV = [
+  // STAGE 가 있으면 resolveRuntimeSecrets 가 DATABASE_URL 을 무시하고 dev DB(터널)로 다시 만든다
+  "STAGE",
+  "IS_LOCAL",
   "RDS_SECRET_ARN",
   "RDS_ENDPOINT",
   "RDS_DB_NAME",
   "JWT_SECRET_ARN",
   "LAB_AUTH_URL",
   "LAB_AUTH_MODE",
-  "LAB_AUTH_DOMAINS",
 ] as const;
 
 function isLocalHost(host: string): boolean {

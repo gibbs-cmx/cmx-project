@@ -1,0 +1,224 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * 디자인 토큰 — docs/2.design/DESIGN.md (회색 바탕 + 흰 카드 + 잉크 텍스트, 강조 #4263EB).
+ * lab-system web 의 토큰 이름(paper, ink, cobalt …)을 그대로 쓰고, 값은 DESIGN.md 표를 따른다.
+ */
+
+@theme inline {
+  --font-sans:
+    var(--font-pretendard), "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-heading: var(--font-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* 시스템 고유 토큰 */
+  --color-ink: #1a1d23;
+  --color-ink-soft: #2b2f38;
+  --color-sub: #4b5160;
+  --color-faint: #8a909c;
+  --color-paper: #f4f5f7;
+  --color-paper-soft: #fafafb;
+  --color-line: #e6e8ec;
+  --color-line-soft: #eef0f3;
+  --color-line-strong: #e3e5ea;
+  --color-track: #f1f2f5;
+  --color-cobalt: #4263eb;
+  --color-link: #3451d1;
+  --color-info-bg: #f0f4ff;
+  --color-info-line: #d7e0fd;
+  --color-info-fg: #24306b;
+  --color-ok: #2f9e44;
+  --color-ok-fg: #1e6b30;
+  --color-ok-bg: #eaf7ee;
+  --color-warn: #e8890c;
+  --color-warn-fg: #8a4b00;
+  --color-warn-bg: #fff4e5;
+  --color-bad: #e0532f;
+  --color-bad-fg: #a3311a;
+  --color-bad-bg: #fdece8;
+
+  /* Gantt 차트 (UX 개선 2차 — 사용자 승인 2026-12-01, DESIGN.md 컬러 토큰 "차트") */
+  --color-dep-line: #aeb4c0; /* 의존성 선 — 평소 (고른 작업의 선은 cobalt) */
+  --color-weekend: #f7f8fa; /* 비근무일(주말 · 공휴일) 음영 (가독성 A안) */
+  --color-crit-soft: #f9cfc4; /* 예약: 임계 경로 옅은 막대 (P1-5, 아직 안 씀) */
+  --color-mark: #ffe9a8; /* 예약: 찾기 강조 (P1-2, 아직 안 씀) */
+  --color-baseline: #b9bec8; /* 예약: 기준선 막대 (P2-1, 아직 안 씀) */
+
+  /*
+   * Gantt 편집 화면 토큰 (간트 재디자인 — docs/design/gantt-redesign-brief.md 1장, DESIGN.md "Gantt 편집 화면 토큰").
+   * 편집 화면(/plans/edit) 안에서만 쓴다. 크기(행 높이 등)는 가상화가 숫자를 써야 해서 features/gantt/ui/gantt-tokens.ts
+   */
+  --font-gantt: var(--font-inter), var(--font-noto-kr), system-ui, sans-serif;
+  --color-gantt-app: #f5f6f8;
+  --color-gantt-surface: #ffffff;
+  --color-gantt-border: #e5e7eb;
+  --color-gantt-row-line: #f0f1f4;
+  --color-gantt-text: #111827;
+  --color-gantt-text-sub: #374151;
+  --color-gantt-text-muted: #6b7280;
+  --color-gantt-primary: #4338ca;
+  --color-gantt-today: #dc2626;
+  --color-gantt-group-row: #fafafb;
+  --color-gantt-ms-row: #fffbf0;
+  --color-gantt-ms-lane: #fffdf7;
+  --color-gantt-month-band: rgba(15, 23, 42, 0.025);
+  --color-gantt-warn: #d97706;
+  /* 그룹 요약 바 (지시서 3장) */
+  --color-gantt-summary: #1f2937;
+  /* 작업 종류 (차가운 계열) — fill: 바 바탕, stroke: 테두리 · 진척, text: 바 안 글자 */
+  --color-gantt-es-fill: #e0f2fe;
+  --color-gantt-es-stroke: #0284c7;
+  --color-gantt-es-text: #075985;
+  --color-gantt-pp-fill: #ede9fe;
+  --color-gantt-pp-stroke: #7c3aed;
+  --color-gantt-pp-text: #5b21b6;
+  --color-gantt-ux-fill: #ccfbf1;
+  --color-gantt-ux-stroke: #0d9488;
+  --color-gantt-ux-text: #115e59;
+  --color-gantt-sw-fill: #e0e7ff;
+  --color-gantt-sw-stroke: #4f46e5;
+  --color-gantt-sw-text: #3730a3;
+  --color-gantt-default-fill: #f3f4f6;
+  --color-gantt-default-stroke: #6b7280;
+  --color-gantt-default-text: #374151;
+  /* 마일스톤 종류 (따뜻한 계열) */
+  --color-gantt-ms-ts-fill: #f59e0b;
+  --color-gantt-ms-ts-stroke: #b45309;
+  --color-gantt-ms-ts-text: #92400e;
+  --color-gantt-ms-ts-chip: #fcd34d;
+  --color-gantt-ms-ts-guide: rgba(217, 119, 6, 0.45);
+  --color-gantt-ms-pp-fill: #ea580c;
+  --color-gantt-ms-pp-stroke: #9a3412;
+  --color-gantt-ms-pp-text: #9a3412;
+  --color-gantt-ms-pp-chip: #fdba74;
+  --color-gantt-ms-pp-guide: rgba(234, 88, 12, 0.4);
+  /* 구분(category) 팔레트 8색 (차가운 계열, 2026-12-01) — 구분 값의 글자로 고른다(task-kind.ts paletteToneOf).
+     text 는 흰 바탕 · fill 위 모두 4.5:1 이상. 마일스톤은 stroke 를 다이아몬드 바탕, fill 을 칩, guide 를 가이드선으로 쓴다 */
+  --color-gantt-cat-0-fill: #dbeafe;
+  --color-gantt-cat-0-stroke: #2563eb;
+  --color-gantt-cat-0-text: #1e40af;
+  --color-gantt-cat-0-guide: rgba(37, 99, 235, 0.4);
+  --color-gantt-cat-1-fill: #cffafe;
+  --color-gantt-cat-1-stroke: #0891b2;
+  --color-gantt-cat-1-text: #155e75;
+  --color-gantt-cat-1-guide: rgba(8, 145, 178, 0.4);
+  --color-gantt-cat-2-fill: #d1fae5;
+  --color-gantt-cat-2-stroke: #059669;
+  --color-gantt-cat-2-text: #065f46;
+  --color-gantt-cat-2-guide: rgba(5, 150, 105, 0.4);
+  --color-gantt-cat-3-fill: #dcfce7;
+  --color-gantt-cat-3-stroke: #16a34a;
+  --color-gantt-cat-3-text: #166534;
+  --color-gantt-cat-3-guide: rgba(22, 163, 74, 0.4);
+  --color-gantt-cat-4-fill: #f3e8ff;
+  --color-gantt-cat-4-stroke: #9333ea;
+  --color-gantt-cat-4-text: #6b21a8;
+  --color-gantt-cat-4-guide: rgba(147, 51, 234, 0.4);
+  --color-gantt-cat-5-fill: #e2e8f0;
+  --color-gantt-cat-5-stroke: #475569;
+  --color-gantt-cat-5-text: #1e293b;
+  --color-gantt-cat-5-guide: rgba(71, 85, 105, 0.4);
+  --color-gantt-cat-6-fill: #e0f2f1;
+  --color-gantt-cat-6-stroke: #00897b;
+  --color-gantt-cat-6-text: #004d40;
+  --color-gantt-cat-6-guide: rgba(0, 137, 123, 0.4);
+  --color-gantt-cat-7-fill: #e8eaf6;
+  --color-gantt-cat-7-stroke: #3949ab;
+  --color-gantt-cat-7-text: #1a237e;
+  --color-gantt-cat-7-guide: rgba(57, 73, 171, 0.4);
+
+  /* 크기 — 사이드바 232px · 편집 화면의 접힌 띠 56px (DESIGN.md 레이아웃) */
+  --spacing-sidebar: 232px;
+  --spacing-rail: 56px;
+
+  /* 로그인 브랜드 패널 (잉크) */
+  --color-side-raised: #24272e;
+  --color-side-text: #b9bbc0;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.25rem;
+  --radius-4xl: 999px;
+}
+
+:root {
+  --background: #f4f5f7;
+  --foreground: #1a1d23;
+  --card: #ffffff;
+  --card-foreground: #1a1d23;
+  --popover: #ffffff;
+  --popover-foreground: #1a1d23;
+  --primary: #1a1d23;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f2f5;
+  --secondary-foreground: #2b2f38;
+  --muted: #f1f2f5;
+  --muted-foreground: #6b7280;
+  --accent: #f1f2f5;
+  --accent-foreground: #1a1d23;
+  --destructive: #e0532f;
+  --border: #e6e8ec;
+  --input: #e3e5ea;
+  --ring: #4263eb;
+  --radius: 0.75rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    line-height: 1.55;
+    /* 한글은 어절 단위로 줄바꿈, 긴 영문·주소는 칸을 넘지 않게 끊는다 */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  html {
+    @apply font-sans;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* 숫자·코드용 모노 */
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Gantt 편집 화면 — 숫자도 Inter(tnum)로 (지시서 1장 "숫자는 font-feature-settings: 'tnum'").
+ * 레이어 밖에 두어 num 유틸리티(utilities 레이어)보다 앞선다
+ */
+.gantt-scope {
+  font-feature-settings: "tnum";
+}
+.gantt-scope .num {
+  font-family: inherit;
+}

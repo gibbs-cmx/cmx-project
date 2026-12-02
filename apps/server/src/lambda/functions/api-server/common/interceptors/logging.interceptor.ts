@@ -32,7 +32,11 @@ export class LoggingInterceptor implements NestInterceptor {
             ` ERR: ${err?.message || err}`,
         );
         if (method === "POST" && status >= 400) {
-          this.logger.debug(`Body: ${(JSON.stringify(body) ?? "").slice(0, 500)}`);
+          // 비밀번호는 로그에 남기지 않는다 (로그인 실패 요청 본문)
+          const safe = JSON.stringify(body, (key, value: unknown) =>
+            /password/i.test(key) ? "***" : value,
+          );
+          this.logger.debug(`Body: ${(safe ?? "").slice(0, 500)}`);
         }
         return throwError(() => err);
       }),

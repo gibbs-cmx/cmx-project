@@ -23,11 +23,11 @@ import { createLabAuthClient, LAB_AUTH_CLIENT } from "./lab-auth.client";
     {
       provide: LAB_AUTH_CLIENT,
       inject: [PrismaService],
-      // mock 은 seed 된 LAB 사용자를 cmx-project users 에서 찾는다
+      // mock 은 cmx-project users 에 있는 사용자(seed 된 개발 계정)를 lab-system 계정처럼 본다
       useFactory: (prisma: PrismaService) =>
         createLabAuthClient(process.env, async (email) => {
           const row = await prisma.user.findUnique({ where: { email } });
-          return row?.provider === "LAB" ? { email: row.email, name: row.name } : null;
+          return row ? { email: row.email, name: row.name } : null;
         }),
     },
   ],

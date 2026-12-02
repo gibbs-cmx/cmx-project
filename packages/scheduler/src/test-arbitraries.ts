@@ -32,7 +32,9 @@ const depSpec = fc.record({
 });
 
 /**
- * 유효한 입력 — 작업 트리(상위는 늘 앞 번호라 parentId 순환 없음) + 리프 사이의 비순환 의존성(앞 번호 → 뒤 번호).
+ * 유효한 입력 — 작업 트리(상위는 늘 앞 번호라 parentId 순환 없음) + 비순환 의존성(앞 번호 → 뒤 번호).
+ * 요약 작업에도 의존성을 건다 (DOMAIN.md 4.1). 조상 · 자손 사이는 빼고, 요약을 하위 리프로 펼친 그래프(leafReach)에서
+ * 순환이 생기는 의존성도 뺀다 — 엔진의 검증 코드와 따로 구현한 기준이다.
  * id 는 번호와 무관한 순서가 되게 섞는다 (id 순 정렬이 번호 순과 같지 않도록).
  */
 export const validInput: fc.Arbitrary<ScheduleInput> = fc
@@ -56,16 +58,49 @@ export const validInput: fc.Arbitrary<ScheduleInput> = fc
     const tasks = ids.map((id, i) =>
       toTask(id, parentIdx[i]! < 0 ? null : ids[parentIdx[i]!]!, fields[i]!),
     );
-    const isSummary = new Set(parentIdx.filter((p) => p >= 0));
+    const isAncestor = (a: number, b: number): boolean => {
+      for (let p = parentIdx[b]!; p >= 0; p = parentIdx[p]!) if (p === a) return true;
+      return false;
+    };
+    // 번호 → 하위 리프 번호 (리프면 자기 자신)
+    const leavesOf = (x: number): number[] => {
+      const kids = parentIdx.flatMap((p, i) => (p === x ? [i] : []));
+      return kids.length === 0 ? [x] : kids.flatMap(leavesOf);
+    };
+    const leafEdges = new Map<number, Set<number>>();
+    const reaches = (from: number, to: number): boolean => {
+      const seenNodes = new Set([from]);
+      const stack = [from];
+      while (stack.length > 0) {
+        const cur = stack.pop()!;
+        if (cur === to) return true;
+        for (const nx of leafEdges.get(cur) ?? []) {
+          if (!seenNodes.has(nx)) {
+            seenNodes.add(nx);
+            stack.push(nx);
+          }
+        }
+      }
+      return false;
+    };
     const seen = new Set<string>();
     const dependencies: SchedulerDependency[] = [];
     for (const d of deps) {
       const x = d.a % n;
       const y = d.b % n;
-      if (x === y || isSummary.has(x) || isSummary.has(y)) continue;
+      if (x === y || isAncestor(x, y) || isAncestor(y, x)) continue;
       const [from, to] = x < y ? [x, y] : [y, x];
       const key = `${from}>${to}`;
       if (seen.has(key)) continue;
+      // 펼친 리프 간선 from 리프 → to 리프를 더했을 때 순환이 생기면 뺀다
+      const fromLeaves = leavesOf(from);
+      const toLeaves = leavesOf(to);
+      if (toLeaves.some((tl) => fromLeaves.some((fl) => reaches(tl, fl)))) continue;
+      for (const fl of fromLeaves) {
+        const set = leafEdges.get(fl) ?? new Set<number>();
+        for (const tl of toLeaves) set.add(tl);
+        leafEdges.set(fl, set);
+      }
       seen.add(key);
       dependencies.push({
         id: `d${dependencies.length}`,

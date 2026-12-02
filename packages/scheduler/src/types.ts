@@ -26,7 +26,10 @@ export interface SchedulerTask {
   progress: number;
 }
 
-/** 의존성 — FS: succ.start >= pred.end + lag / SS: succ.start >= pred.start + lag */
+/**
+ * 의존성 — FS: succ.start >= pred.end + lag / SS: succ.start >= pred.start + lag.
+ * 요약 작업도 선행 · 후행이 될 수 있다: 선행이면 롤업한 start · end, 후행이면 조건이 하위 리프 전부에 걸린다.
+ */
 export interface SchedulerDependency {
   id: string;
   predecessorId: string;
@@ -49,7 +52,7 @@ export interface ScheduledTask {
   end: number;
   /** 요약 작업은 롤업한 값 */
   progress: number;
-  /** manual 작업이 선행 조건을 어긴 의존성 id 목록 (id 순, 어기지 않으면 빈 배열) */
+  /** manual 작업이 선행 조건(조상 요약에 걸린 것 포함)을 어긴 의존성 id 목록 (id 순, 어기지 않으면 빈 배열). 요약 작업은 늘 빈 배열 */
   violations: string[];
 }
 
@@ -80,9 +83,13 @@ export type ScheduleError =
       dependencyId: string;
       existingDependencyId: string;
     }
-  /** 요약 작업에 걸린 의존성 */
-  | { kind: "SUMMARY_DEPENDENCY"; dependencyId: string; taskId: string }
-  /** 의존성 순환 — taskIds[i] → taskIds[i+1] (마지막 → 첫째)가 dependencyIds[i] */
+  /** 자기 조상 · 자손과의 의존성 (요약은 하위에서 계산되므로 늘 순환) */
+  | { kind: "HIERARCHY_DEPENDENCY"; dependencyId: string; ancestorId: string; descendantId: string }
+  /**
+   * 의존성 순환 — 의존성만으로 도는 순환이면 taskIds[i] → taskIds[i+1] (마지막 → 첫째)가 dependencyIds[i].
+   * 요약 ↔ 하위 내포 관계를 거치는 순환이면 taskIds 에 내포로 이어진 작업도 들어가고(순환 순서),
+   * dependencyIds 는 그 순환에 든 의존성만 순서대로 담는다 (DOMAIN.md 4.1).
+   */
   | { kind: "DEPENDENCY_CYCLE"; taskIds: string[]; dependencyIds: string[] };
 
 export type ScheduleErrorKind = ScheduleError["kind"];

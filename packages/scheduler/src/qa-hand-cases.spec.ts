@@ -262,13 +262,15 @@ describe("QA 롤업 경계", () => {
 });
 
 describe("QA 검증 — DOMAIN 4.1 · 5.1", () => {
-  it("요약 작업에 걸린 의존성은 막는다 (선행 · 후행 모두)", () => {
+  it("요약 작업에 걸린 의존성은 허용, 자기 하위와의 의존성은 막는다 (2026-12-01 수정안)", () => {
     const tasks = [t("S"), t("c", { parentId: "S" }), t("x")];
-    const e1 = validateSchedule({ tasks, dependencies: [d("d1", "S", "x")] });
-    const e2 = validateSchedule({ tasks, dependencies: [d("d1", "x", "S")] });
-    expect(e1.map((e) => e.kind)).toContain("SUMMARY_DEPENDENCY");
-    expect(e2.map((e) => e.kind)).toContain("SUMMARY_DEPENDENCY");
-    expect(schedule({ tasks, dependencies: [d("d1", "S", "x")] }).ok).toBe(false);
+    expect(validateSchedule({ tasks, dependencies: [d("d1", "S", "x")] })).toEqual([]);
+    expect(validateSchedule({ tasks, dependencies: [d("d1", "x", "S")] })).toEqual([]);
+    expect(schedule({ tasks, dependencies: [d("d1", "S", "x")] }).ok).toBe(true);
+    const e3 = validateSchedule({ tasks, dependencies: [d("d1", "S", "c")] });
+    const e4 = validateSchedule({ tasks, dependencies: [d("d1", "c", "S")] });
+    expect(e3.map((e) => e.kind)).toEqual(["HIERARCHY_DEPENDENCY"]);
+    expect(e4.map((e) => e.kind)).toEqual(["HIERARCHY_DEPENDENCY"]);
   });
 
   it("마일스톤에는 의존성을 걸 수 있다", () => {

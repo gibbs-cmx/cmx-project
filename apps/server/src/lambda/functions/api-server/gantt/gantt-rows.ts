@@ -10,7 +10,7 @@ import type {
 import { formatDate } from "../common/date";
 
 export function rowToTask(row: GanttTaskRow): GanttTask {
-  return {
+  const task: GanttTask = {
     id: row.id,
     parentId: row.parentId,
     sortKey: row.sortKey,
@@ -25,6 +25,11 @@ export function rowToTask(row: GanttTaskRow): GanttTask {
     calcDuration: row.calcDuration,
     calcProgress: row.calcProgress,
   };
+  // 담당이 없으면 필드를 두지 않는다 (@plan/gantt 와 같다)
+  if (row.owner) task.owner = row.owner;
+  if (row.note) task.note = row.note;
+  if (row.category) task.category = row.category;
+  return task;
 }
 
 export function rowToDependency(row: GanttDependencyRow): GanttDependency {
@@ -45,6 +50,9 @@ export function sameTask(a: GanttTask, b: GanttTask): boolean {
     a.mode === b.mode &&
     a.duration === b.duration &&
     a.progress === b.progress &&
+    (a.owner ?? null) === (b.owner ?? null) &&
+    (a.note ?? null) === (b.note ?? null) &&
+    (a.category ?? null) === (b.category ?? null) &&
     a.manualStart === b.manualStart &&
     a.startDate === b.startDate &&
     a.endDate === b.endDate &&
@@ -92,33 +100,4 @@ export function diffById<T extends { id: string }>(
     .map((r) => r.id)
     .sort();
   return { created: created.sort(byId), updated: updated.sort(byId), removedIds };
-}
-
-/** 목록용 요약 — 최상위 작업들로 전체 기간 · 진척률 (DOMAIN 5.2 롤업과 같은 규칙) */
-export interface PlanSpan {
-  start: string | null;
-  end: string | null;
-  /** 작업이 없으면 null */
-  progress: number | null;
-}
-
-export function planSpan(
-  topTasks: readonly Pick<GanttTask, "startDate" | "endDate" | "calcDuration" | "calcProgress">[],
-): PlanSpan {
-  if (topTasks.length === 0) return { start: null, end: null, progress: null };
-  let start = topTasks[0].startDate;
-  let end = topTasks[0].endDate;
-  let weight = 0;
-  let weighted = 0;
-  let plain = 0;
-  for (const t of topTasks) {
-    if (t.startDate < start) start = t.startDate;
-    if (t.endDate > end) end = t.endDate;
-    weight += t.calcDuration;
-    weighted += t.calcDuration * t.calcProgress;
-    plain += t.calcProgress;
-  }
-  // 기간 합이 0 이면(마일스톤만) 단순 평균
-  const progress = Math.round(weight > 0 ? weighted / weight : plain / topTasks.length);
-  return { start, end, progress };
 }

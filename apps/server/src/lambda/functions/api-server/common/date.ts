@@ -14,3 +14,8 @@ export function parseDate(value: string): Date {
 export function formatDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
+
+/** 오늘 "YYYY-MM-DD" — KST 기준 (목록의 지연 작업 수) */
+export function todayKst(now: Date = new Date()): string {
+  return formatDate(new Date(now.getTime() + 9 * 60 * 60 * 1000));
+}

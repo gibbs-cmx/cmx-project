@@ -2,7 +2,16 @@ export * from "./types";
 export { applyCommand, applyCommands } from "./apply";
 export { computeState, recomputeState } from "./compute";
 export { parseCommand, parseCommands } from "./parse";
-export { isStorableText, isValidId } from "./limits";
+export {
+  CATEGORY_MAX_LENGTH,
+  isStorableText,
+  isValidCategory,
+  isValidId,
+  isValidNote,
+  isValidOwner,
+  NOTE_MAX_LENGTH,
+  OWNER_MAX_LENGTH,
+} from "./limits";
 export { isValidSortKey, sortKeyBetween, sortKeysBetween } from "./sort-key";
 export { insertBelowSlot, outdentCommands, rekeyCommands } from "./layout";
 export { taskRows } from "./rows";

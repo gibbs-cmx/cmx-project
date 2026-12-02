@@ -12,7 +12,11 @@
  * 묶음 안에서 앞선 command 로 계산값이 낡은 뒤 "mode 만 manual" 이 오면 그 자리에서 다시 계산한다.
  */
 
-import { findDependencyCycle, type WorkCalendar } from "@plan/scheduler";
+import {
+  findDependencyCycle,
+  findDependencyStructureError,
+  type WorkCalendar,
+} from "@plan/scheduler";
 
 import { checkCommand } from "./check";
 import { calendarOf, computeState } from "./compute";
@@ -61,10 +65,6 @@ class Draft {
 
   isSummary(id: string): boolean {
     return (this.children.get(id)?.size ?? 0) > 0;
-  }
-
-  hasDeps(id: string): boolean {
-    return (this.taskDeps.get(id)?.size ?? 0) > 0;
   }
 
   /** 형제 목록 (순서대로) */
@@ -166,7 +166,7 @@ function taskNotFound(taskId: string): GanttError {
   return { code: "TASK_NOT_FOUND", message: "작업을 찾을 수 없습니다. 새로고침해 주세요.", taskId };
 }
 
-/** 상위로 둘 수 있는가 — 있어야 하고, 의존성이 걸린 리프면 안 된다 (Q2) */
+/** 상위로 둘 수 있는가 — 있어야 한다. 의존성이 걸린 작업도 상위가 될 수 있다 (Q2, 2026-12-01 수정안) */
 function checkParent(draft: Draft, parentId: string | null): GanttError | null {
   if (parentId === null) return null;
   const parent = draft.tasks.get(parentId);
@@ -177,14 +177,53 @@ function checkParent(draft: Draft, parentId: string | null): GanttError | null {
       taskId: parentId,
     };
   }
-  if (draft.hasDeps(parentId)) {
+  return null;
+}
+
+/**
+ * 옮긴 뒤 의존성 구조가 깨졌는가 — 조상 · 자손 사이 의존성, 요약 ↔ 하위 내포를 거치는 순환 (DOMAIN.md 4.1).
+ * 일정 전체를 검사한다 (의존성이 하나도 없으면 건너뛴다).
+ */
+function checkMovedStructure(draft: Draft, taskId: string): GanttError | null {
+  if (draft.deps.size === 0) return null;
+  const task = draft.tasks.get(taskId)!;
+  const error = findDependencyStructureError([...draft.tasks.values()], [...draft.deps.values()]);
+  if (!error) return null;
+  if (error.kind === "HIERARCHY_DEPENDENCY") {
+    const anc = draft.tasks.get(error.ancestorId);
+    const desc = draft.tasks.get(error.descendantId);
     return {
-      code: "PARENT_HAS_DEPENDENCIES",
-      message: `${label(parent)}에 의존성이 걸려 있어 하위 작업을 넣을 수 없습니다. 요약 작업에는 의존성을 걸 수 없으니 먼저 의존성을 지워 주세요.`,
-      taskId: parentId,
+      code: "HIERARCHY_DEPENDENCY",
+      message: `옮기면 ${label(anc)}이(가) ${label(desc)}의 상위 작업이 되는데 둘 사이에 의존성이 있어 옮길 수 없습니다. 먼저 의존성을 지워 주세요.`,
+      taskId: task.id,
+      dependencyId: error.dependencyId,
+    };
+  }
+  if (error.kind === "DEPENDENCY_CYCLE") {
+    return {
+      code: "DEPENDENCY_CYCLE",
+      message: `옮기면 의존성이 순환합니다: ${cycleNames(draft, error.taskIds)}`,
+      taskId: task.id,
+      taskIds: error.taskIds,
     };
   }
   return null;
+}
+
+function cycleNames(draft: Draft, taskIds: readonly string[]): string {
+  return [...taskIds, taskIds[0]!].map((id) => label(draft.tasks.get(id))).join(" → ");
+}
+
+/** a 가 b 의 (모든 깊이의) 상위인가 */
+function isAncestorOf(draft: Draft, a: string, b: string): boolean {
+  for (
+    let p = draft.tasks.get(b)?.parentId ?? null;
+    p !== null;
+    p = draft.tasks.get(p)?.parentId ?? null
+  ) {
+    if (p === a) return true;
+  }
+  return false;
 }
 
 function checkSortKey(
@@ -238,6 +277,9 @@ function createTask(draft: Draft, c: CreateTaskCommand): GanttCommand[] | GanttE
     calcDuration: duration,
     calcProgress: progress,
   };
+  if (c.owner) task.owner = c.owner;
+  if (c.note) task.note = c.note;
+  if (c.category) task.category = c.category;
   draft.tasks.set(task.id, task);
   addTo(draft.children, c.parentId ?? ROOT, task.id);
   draft.changed.add(task.id);
@@ -283,6 +325,24 @@ function updateTask(draft: Draft, c: UpdateTaskCommand): GanttCommand[] | GanttE
   if (c.progress !== undefined) {
     inverse.progress = task.progress;
     next.progress = c.progress;
+  }
+  if (c.owner !== undefined) {
+    // 담당은 계산에 쓰지 않는다 — dirty 로 만들지 않는다
+    inverse.owner = task.owner ?? null;
+    if (c.owner === null) delete next.owner;
+    else next.owner = c.owner;
+  }
+  if (c.note !== undefined) {
+    // 비고도 계산에 쓰지 않는다
+    inverse.note = task.note ?? null;
+    if (c.note === null) delete next.note;
+    else next.note = c.note;
+  }
+  if (c.category !== undefined) {
+    // 구분도 계산에 쓰지 않는다
+    inverse.category = task.category ?? null;
+    if (c.category === null) delete next.category;
+    else next.category = c.category;
   }
   if (c.mode !== undefined || c.startDate !== undefined) {
     // 되돌리기: auto 였으면 auto 로, manual 이었으면 그 시작일로 (시작일을 주면 manual 이 된다)
@@ -336,6 +396,9 @@ function moveTo(
     sortKey: task.sortKey,
   };
   draft.setParent(task, parentId, sortKey);
+  // 묶음이 실패하면 draft 를 버리므로 되돌리지 않아도 된다
+  const broken = parentId === task.parentId ? null : checkMovedStructure(draft, task.id);
+  if (broken) return broken;
   draft.changed.add(task.id);
   if (task.parentId !== null) draft.changed.add(task.parentId);
   if (parentId !== null) draft.changed.add(parentId);
@@ -398,6 +461,9 @@ function deleteTask(draft: Draft, taskId: string): GanttCommand[] | GanttError {
       duration: t.duration,
       progress: t.progress,
       manualStart: t.mode === "manual" ? t.manualStart : null,
+      ...(t.owner ? { owner: t.owner } : {}),
+      ...(t.note ? { note: t.note } : {}),
+      ...(t.category ? { category: t.category } : {}),
     })),
     ...deps.map((d): AddDependencyCommand => ({
       type: "AddDependency",
@@ -446,12 +512,16 @@ function addDependency(draft: Draft, c: AddDependencyCommand): GanttCommand[] | 
       taskId: pred.id,
     };
   }
-  for (const t of [pred, succ]) {
-    if (draft.isSummary(t.id)) {
+  // 요약 작업에도 걸 수 있다 — 자기 조상 · 자손과는 안 된다 (DOMAIN.md 4.1, 2026-12-01 수정안)
+  for (const [anc, desc] of [
+    [pred, succ],
+    [succ, pred],
+  ] as const) {
+    if (isAncestorOf(draft, anc.id, desc.id)) {
       return {
-        code: "SUMMARY_DEPENDENCY",
-        message: `${label(t)}은(는) 요약 작업이라 의존성을 걸 수 없습니다.`,
-        taskId: t.id,
+        code: "HIERARCHY_DEPENDENCY",
+        message: `${label(anc)}은(는) ${label(desc)}의 상위 작업이라 서로 의존성을 걸 수 없습니다.`,
+        taskId: desc.id,
       };
     }
   }
@@ -465,16 +535,15 @@ function addDependency(draft: Draft, c: AddDependencyCommand): GanttCommand[] | 
       };
     }
   }
-  const cycle = findDependencyCycle([...draft.deps.values()], {
-    id: c.dependencyId,
-    predecessorId: pred.id,
-    successorId: succ.id,
-  });
+  const cycle = findDependencyCycle(
+    [...draft.deps.values()],
+    { id: c.dependencyId, predecessorId: pred.id, successorId: succ.id },
+    [...draft.tasks.values()],
+  );
   if (cycle) {
-    const names = [...cycle.taskIds, cycle.taskIds[0]!].map((id) => label(draft.tasks.get(id)));
     return {
       code: "DEPENDENCY_CYCLE",
-      message: `의존성이 순환합니다: ${names.join(" → ")}`,
+      message: `의존성이 순환합니다: ${cycleNames(draft, cycle.taskIds)}`,
       taskIds: cycle.taskIds,
     };
   }

@@ -131,25 +131,27 @@ describe("QA 편집 시나리오 — 만들기 → 기간 → 의존성 → 들�
     ]);
   });
 
-  // 3. Q2 — 의존성 걸린 작업을 요약으로 만들기
-  it("Q2 CreateTask 의 parentId 가 의존성 걸린 작업(선행 · 후행)이면 막는다", () => {
+  // 3. Q2 (2026-12-01 수정안) — 의존성 걸린 작업도 요약이 될 수 있다. 걸린 의존성은 요약 의존성이 된다
+  it("Q2 CreateTask 의 parentId 가 의존성 걸린 작업(선행 · 후행)이어도 된다", () => {
     for (const parent of ["A", "B"]) {
-      const e = fail(s2.state, [
+      const r = apply(s2.state, [
         { type: "CreateTask", taskId: "N", parentId: parent, sortKey: k1 },
       ]);
-      expect(e.code).toBe("PARENT_HAS_DEPENDENCIES");
-      expect(e.message.length).toBeGreaterThan(0);
+      expect(task(r.state, "N").parentId).toBe(parent);
     }
   });
 
-  it("Q2 MoveTask 로 의존성 걸린 작업 밑에 넣기를 막는다", () => {
-    const e = fail(s2.state, [{ type: "MoveTask", taskId: "C", parentId: "A", sortKey: k1 }]);
-    expect(e.code).toBe("PARENT_HAS_DEPENDENCIES");
+  it("Q2 MoveTask 로 의존성 걸린 작업(선행 A) 밑에 넣으면 A 의 롤업이 B 를 제약한다", () => {
+    const r = apply(s2.state, [{ type: "MoveTask", taskId: "C", parentId: "A", sortKey: k1 }]);
+    // A 는 이제 C(1일, 12-21)의 롤업 — B 는 그 다음 근무일
+    expect(task(r.state, "A").endDate).toBe("2026-12-21");
+    expect(task(r.state, "B").startDate).toBe("2026-12-22");
   });
 
-  it("Q2 IndentTask — 위 형제(B, 후행)가 의존성 걸린 작업이면 막는다", () => {
-    const e = fail(s2.state, [{ type: "IndentTask", taskId: "C" }]);
-    expect(e.code).toBe("PARENT_HAS_DEPENDENCIES");
+  it("Q2 IndentTask — 위 형제(B, 후행) 밑으로 들여쓰면 C 가 A 뒤로 밀린다", () => {
+    const r = apply(s2.state, [{ type: "IndentTask", taskId: "C" }]);
+    expect(task(r.state, "C").parentId).toBe("B");
+    expect(task(r.state, "C").startDate).toBe("2026-12-24");
   });
 
   it("들여쓰기할 위 형제가 없으면 막는다", () => {

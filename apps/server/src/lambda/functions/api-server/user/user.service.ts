@@ -1,22 +1,12 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { hash } from "bcryptjs";
-import { randomBytes } from "crypto";
+import { Injectable, NotFoundException } from "@nestjs/common";
 
-import { isLabEmail, normalizeEmail, parseLabDomains } from "../auth/lab-domains";
+import { normalizeEmail } from "../auth/email";
 import { PrismaService } from "../prisma/prisma.service";
 
-import type { CreateLocalUserDto } from "./admin-users.dto";
 import { toUserResponse } from "./user.mapper";
-
-/** 임시 비밀번호 — 12자, 영문 대소문자/숫자/-_ */
-function generateTempPassword(): string {
-  return randomBytes(9).toString("base64url");
-}
 
 @Injectable()
 export class UserService {
-  private readonly labDomains = parseLabDomains(process.env.LAB_AUTH_DOMAINS);
-
   constructor(private prisma: PrismaService) {}
 
   async getById(id: number) {
@@ -26,27 +16,18 @@ export class UserService {
   }
 
   /**
-   * 외부(LOCAL) 계정 — 임시 비밀번호를 응답으로 1회만 돌려준다.
-   * 연동 도메인 이메일은 lab-system 계정으로만 로그인하므로 만들 수 없다. 같은 이메일이 있으면 409 (예외 필터 P2002)
+   * 이메일로 찾기 — 편집자 지정용. 사용자 표는 로그인할 때 생기므로(자체 계정 없음, adr/0003)
+   * COMMAX Project 에 한 번도 로그인하지 않은 lab-system 계정은 아직 없다 → 404 USER_NOT_FOUND. 비활성도 404
    */
-  async createLocal(dto: CreateLocalUserDto) {
-    const email = normalizeEmail(dto.email);
-    if (isLabEmail(email, this.labDomains)) {
-      throw new BadRequestException({
-        code: "LAB_DOMAIN_EMAIL",
-        message: "연구소 업무 시스템(lab-system) 계정 도메인은 외부 계정으로 만들 수 없습니다",
+  async lookupByEmail(email: string) {
+    const user = await this.prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
+    if (!user || !user.isActive) {
+      throw new NotFoundException({
+        code: "USER_NOT_FOUND",
+        message:
+          "COMMAX Project 에 로그인한 적이 없는 계정입니다. 그 사람이 연구소 계정으로 한 번 로그인하면 추가할 수 있어요",
       });
     }
-    const tempPassword = generateTempPassword();
-    const user = await this.prisma.user.create({
-      data: {
-        email,
-        name: dto.name.trim(),
-        provider: "LOCAL",
-        role: dto.role ?? "USER",
-        passwordHash: await hash(tempPassword, 10),
-      },
-    });
-    return { user: toUserResponse(user), tempPassword };
+    return { id: user.id, email: user.email, name: user.name };
   }
 }

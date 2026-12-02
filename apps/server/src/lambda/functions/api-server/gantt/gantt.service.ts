@@ -21,13 +21,13 @@ import {
 import { Prisma, type GanttPlan } from "@prisma/client";
 
 import type { AuthUser } from "../common/auth-user";
-import { formatDate, parseDate } from "../common/date";
+import { formatDate, parseDate, todayKst } from "../common/date";
 import { PrismaService } from "../prisma/prisma.service";
 
-import { canEditPlan, canManagePlan, canViewPlan, seesAllPlans } from "./gantt-access";
+import { canEditPlan, canManagePlan } from "./gantt-access";
+import { summarizePlan, type PlanAggregate } from "./gantt-list";
 import {
   diffById,
-  planSpan,
   rowToDependency,
   rowToTask,
   sameDependency,
@@ -35,6 +35,7 @@ import {
 } from "./gantt-rows";
 import type {
   CreateGanttPlanDto,
+  DuplicateGanttPlanDto,
   GanttCommandsDto,
   SetGanttMembersDto,
   UpdateGanttPlanDto,
@@ -64,7 +65,7 @@ interface OpenedPlan {
 /**
  * 일정 — 문서 · 편집자 · command 저장.
  * 규칙(command 검증 · 적용 · 계산)은 @plan/gantt (화면과 같은 코드), 여기는 권한 · 낙관적 잠금 · 저장만.
- * 열람 권한이 없는 일정은 없는 일정과 같이 404 (LOCAL 사용자에게 남의 일정이 있는지 알리지 않는다)
+ * 로그인한 사용자는 모든 일정을 본다 (임시 기본값, gantt-access.ts). 없거나 삭제된 일정은 404
  */
 @Injectable()
 export class GanttService {
@@ -74,62 +75,75 @@ export class GanttService {
 
   // ─── 목록 · 문서 ─────────────────────────────────────────────────────────
 
+  /**
+   * 목록 — 일정마다 문서를 계산하지 않는다. 저장된 계산값을 SQL 한 번으로 모아(planAggregates) 요약한다 (gantt-list.ts)
+   */
   async list(user: AuthUser) {
-    const myMemberships = await this.prisma.ganttMember.findMany({
-      where: { userId: user.id },
-      select: { planId: true },
-    });
-    const memberOf = new Set(myMemberships.map((m) => m.planId));
-    const plans = await this.prisma.ganttPlan.findMany({
-      where: seesAllPlans(user)
-        ? { deletedAt: null }
-        : { deletedAt: null, OR: [{ ownerId: user.id }, { id: { in: [...memberOf] } }] },
-      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-    });
-    const ids = plans.map((p) => p.id);
-    const [owners, counts, tops] = await Promise.all([
-      this.userNames(plans.map((p) => p.ownerId)),
-      this.prisma.ganttTask.groupBy({
-        by: ["planId"],
-        where: { planId: { in: ids } },
-        _count: { _all: true },
+    const today = todayKst();
+    const [myMemberships, plans, aggregates] = await Promise.all([
+      this.prisma.ganttMember.findMany({ where: { userId: user.id }, select: { planId: true } }),
+      this.prisma.ganttPlan.findMany({
+        where: { deletedAt: null },
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
       }),
-      this.prisma.ganttTask.findMany({
-        where: { planId: { in: ids }, parentId: null },
-        select: {
-          planId: true,
-          startDate: true,
-          endDate: true,
-          calcDuration: true,
-          calcProgress: true,
-        },
-      }),
+      this.planAggregates(today),
     ]);
-    const countOf = new Map(counts.map((c) => [c.planId, c._count._all]));
-    return plans.map((p) => {
-      const span = planSpan(
-        tops
-          .filter((t) => t.planId === p.id)
-          .map((t) => ({
-            startDate: formatDate(t.startDate),
-            endDate: formatDate(t.endDate),
-            calcDuration: t.calcDuration,
-            calcProgress: t.calcProgress,
-          })),
-      );
-      return {
-        ...this.planHeader(p, owners),
-        taskCount: countOf.get(p.id) ?? 0,
-        spanStart: span.start,
-        spanEnd: span.end,
-        progress: span.progress,
-        canEdit: canEditPlan({
-          user,
-          plan: p,
-          memberUserIds: memberOf.has(p.id) ? [user.id] : [],
-        }),
-      };
-    });
+    const memberOf = new Set(myMemberships.map((m) => m.planId));
+    const names = await this.userNames(
+      plans.flatMap((p) => (p.updatedById === null ? [p.ownerId] : [p.ownerId, p.updatedById])),
+    );
+    return plans.map((p) => ({
+      ...this.planHeader(p, names),
+      ...summarizePlan(aggregates.get(p.id)),
+      canEdit: canEditPlan({
+        user,
+        plan: p,
+        memberUserIds: memberOf.has(p.id) ? [user.id] : [],
+      }),
+      canManage: canManagePlan({ user, plan: p, memberUserIds: [] }),
+    }));
+  }
+
+  /**
+   * 살아 있는 일정 전부의 요약 집계 — 한 문장. 리프 = 자기를 상위로 가진 작업이 없는 작업 (요약 작업 목록과 해시 조인)
+   * 다음 마일스톤 = 진척 < 100 인 기간 0 리프 중 시작일이 가장 이른 것 (같으면 sort_key · id 순)
+   */
+  private async planAggregates(today: string): Promise<Map<number, PlanAggregate>> {
+    const rows = await this.prisma.$queryRaw<(PlanAggregate & { planId: number })[]>`
+      WITH live AS (SELECT id FROM gantt_plans WHERE deleted_at IS NULL),
+      parents AS (
+        SELECT DISTINCT t.plan_id, t.parent_id FROM gantt_tasks t JOIN live ON live.id = t.plan_id
+        WHERE t.parent_id IS NOT NULL
+      ),
+      tk AS (
+        SELECT t.plan_id, t.id, t.parent_id, t.name, t.duration, t.sort_key, t.start_date, t.end_date,
+          t.calc_duration, t.calc_progress, (p.parent_id IS NULL) AS leaf
+        FROM gantt_tasks t JOIN live ON live.id = t.plan_id
+        LEFT JOIN parents p ON p.plan_id = t.plan_id AND p.parent_id = t.id
+      ),
+      agg AS (
+        SELECT plan_id,
+          COUNT(*)::int AS task_count,
+          to_char(MIN(start_date), 'YYYY-MM-DD') AS span_start,
+          to_char(MAX(end_date), 'YYYY-MM-DD') AS span_end,
+          COUNT(*) FILTER (WHERE parent_id IS NULL)::int AS top_count,
+          COALESCE(SUM(calc_duration) FILTER (WHERE parent_id IS NULL), 0)::float8 AS top_weight,
+          COALESCE(SUM(calc_duration::float8 * calc_progress) FILTER (WHERE parent_id IS NULL), 0)::float8 AS top_weighted,
+          COALESCE(SUM(calc_progress) FILTER (WHERE parent_id IS NULL), 0)::float8 AS top_progress_sum,
+          COUNT(*) FILTER (WHERE leaf AND end_date < ${today}::date AND calc_progress < 100)::int AS late_count
+        FROM tk GROUP BY plan_id
+      ),
+      ms AS (
+        SELECT DISTINCT ON (plan_id) plan_id, name, to_char(start_date, 'YYYY-MM-DD') AS date
+        FROM tk WHERE leaf AND duration = 0 AND calc_progress < 100
+        ORDER BY plan_id, start_date, sort_key, id
+      )
+      SELECT agg.plan_id AS "planId", agg.task_count AS "taskCount", agg.span_start AS "spanStart",
+        agg.span_end AS "spanEnd", agg.top_count AS "topCount", agg.top_weight AS "topWeight",
+        agg.top_weighted AS "topWeighted", agg.top_progress_sum AS "topProgressSum",
+        agg.late_count AS "lateCount", ms.name AS "nextMilestoneName", ms.date AS "nextMilestoneDate"
+      FROM agg LEFT JOIN ms ON ms.plan_id = agg.plan_id`;
+    return new Map(rows.map((r) => [r.planId, r]));
   }
 
   async create(user: AuthUser, dto: CreateGanttPlanDto) {
@@ -140,6 +154,7 @@ export class GanttService {
         name: dto.name.trim(),
         startDate: parseDate(dto.startDate),
         ownerId: user.id,
+        updatedById: user.id,
       },
     });
     return { id: plan.id, version: plan.version };
@@ -147,14 +162,14 @@ export class GanttService {
 
   /** 문서 전체 — 일정 · 작업 · 의존성(계산값 포함) · 공휴일 · 편집자 · 권한 · 위반 */
   async get(user: AuthUser, planId: number) {
-    const { plan, memberUserIds } = await this.openPlan(user, planId);
+    const { plan, memberUserIds } = await this.openPlan(planId);
     const [tasks, dependencies, holidays, owners] = await Promise.all([
       this.prisma.ganttTask.findMany({ where: { planId } }),
       this.prisma.ganttDependency.findMany({ where: { planId } }),
       this.prisma.holiday.findMany({ orderBy: { date: "asc" } }),
-      this.userNames([plan.ownerId]),
+      this.userNames(plan.updatedById === null ? [plan.ownerId] : [plan.ownerId, plan.updatedById]),
     ]);
-    const editorNames = await this.userNames(memberUserIds);
+    const editorInfos = await this.userInfos(memberUserIds);
     const state: GanttState = {
       startDate: formatDate(plan.startDate),
       holidays: holidays.map((h) => formatDate(h.date)),
@@ -172,7 +187,7 @@ export class GanttService {
       tasks: computed.state.tasks,
       dependencies: computed.state.dependencies,
       holidays: holidays.map((h) => ({ date: formatDate(h.date), name: h.name })),
-      editors: memberUserIds.map((id) => ({ userId: id, name: editorNames.get(id) ?? "" })),
+      editors: memberUserIds.map((id) => editorOf(id, editorInfos)),
       violations: computed.violations,
       canEdit: canEditPlan(accessInput),
       canManage: canManagePlan(accessInput),
@@ -181,7 +196,7 @@ export class GanttService {
 
   /** 이름 · 시작일. 시작일이 바뀌면 전체 재계산 + version+1. 문서 전체를 돌려준다 */
   async update(user: AuthUser, planId: number, dto: UpdateGanttPlanDto) {
-    const opened = await this.openPlan(user, planId);
+    const opened = await this.openPlan(planId);
     this.assertCanEdit(user, opened);
     const { plan } = opened;
     if (dto.name !== undefined) this.assertName(dto.name);
@@ -194,6 +209,7 @@ export class GanttService {
         await tx.ganttPlan.update({
           where: { id: planId },
           data: {
+            updatedById: user.id,
             ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
             ...(startChanged && dto.startDate ? { startDate: parseDate(dto.startDate) } : {}),
           },
@@ -213,7 +229,7 @@ export class GanttService {
 
   /** 삭제 표시 — 소유자 · 관리자 */
   async remove(user: AuthUser, planId: number) {
-    const opened = await this.openPlan(user, planId);
+    const opened = await this.openPlan(planId);
     if (!canManagePlan({ user, ...opened })) {
       throw new ForbiddenException("일정 소유자나 관리자만 삭제할 수 있습니다");
     }
@@ -223,7 +239,7 @@ export class GanttService {
 
   /** 편집자 전체 교체 — 소유자 · 관리자. 소유자는 목록에 넣지 않는다(원래 편집 가능) */
   async setMembers(user: AuthUser, planId: number, dto: SetGanttMembersDto) {
-    const opened = await this.openPlan(user, planId);
+    const opened = await this.openPlan(planId);
     const { plan } = opened;
     if (!canManagePlan({ user, ...opened })) {
       throw new ForbiddenException("일정 소유자나 관리자만 편집자를 정할 수 있습니다");
@@ -240,8 +256,47 @@ export class GanttService {
       this.prisma.ganttMember.deleteMany({ where: { planId } }),
       this.prisma.ganttMember.createMany({ data: userIds.map((userId) => ({ planId, userId })) }),
     ]);
-    const names = await this.userNames(userIds);
-    return { editors: userIds.map((id) => ({ userId: id, name: names.get(id) ?? "" })) };
+    const infos = await this.userInfos(userIds);
+    return { editors: userIds.map((id) => editorOf(id, infos)) };
+  }
+
+  /**
+   * 복제 — 작업 · 의존성(자기 값 + 저장된 계산값)을 그대로 새 일정으로. 만든 사람이 새 일정의 소유자, 편집자는 옮기지 않는다.
+   * 열람할 수 있으면(로그인한 사용자 전부) 복제할 수 있다. 시작일 · 공휴일이 같아 계산값도 그대로 맞다
+   */
+  async duplicate(user: AuthUser, planId: number, dto: DuplicateGanttPlanDto) {
+    const { plan } = await this.openPlan(planId);
+    const name = (dto.name ?? `${plan.name} (사본)`).trim().slice(0, 100);
+    if (!name) throw new BadRequestException("이름을 적어 주세요");
+    this.assertName(name);
+    const created = await this.prisma.$transaction(
+      async (tx) => {
+        const copy = await tx.ganttPlan.create({
+          data: { name, startDate: plan.startDate, ownerId: user.id, updatedById: user.id },
+        });
+        const [tasks, dependencies] = await Promise.all([
+          tx.ganttTask.findMany({ where: { planId } }),
+          tx.ganttDependency.findMany({ where: { planId } }),
+        ]);
+        for (let i = 0; i < tasks.length; i += UPDATE_CHUNK) {
+          await tx.ganttTask.createMany({
+            data: tasks
+              .slice(i, i + UPDATE_CHUNK)
+              .map(({ createdAt: _c, updatedAt: _u, ...t }) => ({ ...t, planId: copy.id })),
+          });
+        }
+        for (let i = 0; i < dependencies.length; i += UPDATE_CHUNK) {
+          await tx.ganttDependency.createMany({
+            data: dependencies
+              .slice(i, i + UPDATE_CHUNK)
+              .map(({ createdAt: _c, updatedAt: _u, ...d }) => ({ ...d, planId: copy.id })),
+          });
+        }
+        return copy;
+      },
+      { timeout: 20000 },
+    );
+    return { id: created.id, version: created.version };
   }
 
   // ─── command ─────────────────────────────────────────────────────────────
@@ -252,7 +307,7 @@ export class GanttService {
    * 도메인 오류 400(code · message · commandIndex) · 버전 충돌 409 · 권한 403 · 없는 일정 404
    */
   async applyCommands(user: AuthUser, planId: number, dto: GanttCommandsDto) {
-    const opened = await this.openPlan(user, planId);
+    const opened = await this.openPlan(planId);
     this.assertCanEdit(user, opened);
     const { plan } = opened;
     const parsed = parseCommands(dto.commands);
@@ -274,7 +329,7 @@ export class GanttService {
     const result = await this.prisma.$transaction(
       async (tx) => {
         const claimed = await tx.$executeRaw`
-          UPDATE gantt_plans SET version = version + 1, updated_at = ${utcNow()}
+          UPDATE gantt_plans SET version = version + 1, updated_at = ${utcNow()}, updated_by_id = ${user.id}
           WHERE id = ${planId} AND version = ${dto.baseVersion} AND deleted_at IS NULL`;
         if (claimed === 0) this.conflict();
 
@@ -363,8 +418,8 @@ export class GanttService {
     };
   }
 
-  /** 살아 있고 열람할 수 있는 일정 + 지정 편집자 (편집자는 지정한 순서). 아니면 404 */
-  private async openPlan(user: AuthUser, planId: number): Promise<OpenedPlan> {
+  /** 살아 있는 일정 + 지정 편집자 (편집자는 지정한 순서). 없거나 삭제됐으면 404 */
+  private async openPlan(planId: number): Promise<OpenedPlan> {
     const plan = await this.prisma.ganttPlan.findFirst({ where: { id: planId, deletedAt: null } });
     if (!plan) throw new NotFoundException("일정을 찾을 수 없습니다");
     const members = await this.prisma.ganttMember.findMany({
@@ -372,11 +427,7 @@ export class GanttService {
       orderBy: { id: "asc" },
       select: { userId: true },
     });
-    const memberUserIds = members.map((m) => m.userId);
-    if (!canViewPlan({ user, plan, memberUserIds })) {
-      throw new NotFoundException("일정을 찾을 수 없습니다");
-    }
-    return { plan, memberUserIds };
+    return { plan, memberUserIds: members.map((m) => m.userId) };
   }
 
   private assertCanEdit(user: AuthUser, opened: OpenedPlan) {
@@ -406,7 +457,19 @@ export class GanttService {
       ownerId: p.ownerId,
       ownerName: owners.get(p.ownerId) ?? "",
       updatedAt: p.updatedAt,
+      /** 마지막으로 고친 사람 — 이 기록이 생기기 전 일정은 null */
+      updatedByName: p.updatedById === null ? null : (owners.get(p.updatedById) ?? null),
     };
+  }
+
+  private async userInfos(ids: number[]): Promise<Map<number, { name: string; email: string }>> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map();
+    const rows = await this.prisma.user.findMany({
+      where: { id: { in: unique } },
+      select: { id: true, name: true, email: true },
+    });
+    return new Map(rows.map((r) => [r.id, { name: r.name, email: r.email }]));
   }
 
   private async userNames(ids: number[]): Promise<Map<number, string>> {
@@ -433,6 +496,12 @@ export class GanttService {
   }
 }
 
+/** 편집자 한 명 — 이름 · 이메일 (목록 화면 편집자 관리에서 이메일로 보여 준다) */
+function editorOf(id: number, infos: Map<number, { name: string; email: string }>) {
+  const info = infos.get(id);
+  return { userId: id, name: info?.name ?? "", email: info?.email ?? "" };
+}
+
 /** "YYYY-MM-DD" 가 실제 날짜면 그대로, 아니면 다른 값 (2026-02-30 → 2026-03-02) */
 function formatDateSafe(value: string): string {
   const d = parseDate(value);
@@ -450,6 +519,9 @@ function taskData(planId: number, t: GanttTask): Prisma.GanttTaskCreateManyInput
     duration: t.duration,
     progress: t.progress,
     manualStart: t.manualStart ? parseDate(t.manualStart) : null,
+    owner: t.owner ?? null,
+    note: t.note ?? null,
+    category: t.category ?? null,
     startDate: parseDate(t.startDate),
     endDate: parseDate(t.endDate),
     calcDuration: t.calcDuration,
@@ -472,17 +544,17 @@ async function updateTasks(tx: Tx, planId: number, tasks: readonly GanttTask[]) 
       (t) =>
         Prisma.sql`(${t.id}::varchar, ${t.parentId}::varchar, ${t.sortKey}::text, ${t.name}::text,
           ${t.mode}::varchar, ${t.duration}::int, ${t.progress}::int, ${t.manualStart}::date,
-          ${t.startDate}::date, ${t.endDate}::date, ${t.calcDuration}::int, ${t.calcProgress}::int)`,
+          ${t.owner ?? null}::varchar, ${t.note ?? null}::text, ${t.category ?? null}::varchar, ${t.startDate}::date, ${t.endDate}::date, ${t.calcDuration}::int, ${t.calcProgress}::int)`,
     ),
   );
   await tx.$executeRaw`
     UPDATE gantt_tasks AS t SET
       parent_id = v.parent_id, sort_key = v.sort_key, name = v.name, mode = v.mode,
-      duration = v.duration, progress = v.progress, manual_start = v.manual_start,
+      duration = v.duration, progress = v.progress, manual_start = v.manual_start, owner = v.owner, note = v.note, category = v.category,
       start_date = v.start_date, end_date = v.end_date,
       calc_duration = v.calc_duration, calc_progress = v.calc_progress, updated_at = ${utcNow()}
     FROM (VALUES ${values}) AS v(id, parent_id, sort_key, name, mode, duration, progress,
-      manual_start, start_date, end_date, calc_duration, calc_progress)
+      manual_start, owner, note, category, start_date, end_date, calc_duration, calc_progress)
     WHERE t.plan_id = ${planId} AND t.id = v.id`;
 }
 

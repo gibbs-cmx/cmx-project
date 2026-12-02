@@ -123,15 +123,11 @@ describe("validateSchedule", () => {
     ).toEqual([{ kind: "DEPENDENCY_CYCLE", taskIds: ["a", "b"], dependencyIds: ["a>b", "b>a"] }]);
   });
 
-  it("요약 작업에 걸린 의존성 — 선행 · 후행 모두", () => {
-    expect(
-      validateSchedule({
-        tasks: [task("s"), task("a", { parentId: "s" }), task("b")],
-        dependencies: [dep("s", "b"), dep("b", "s")],
-      }),
-    ).toEqual([
-      { kind: "SUMMARY_DEPENDENCY", dependencyId: "s>b", taskId: "s" },
-      { kind: "SUMMARY_DEPENDENCY", dependencyId: "b>s", taskId: "s" },
+  it("요약 작업에 걸린 의존성 — 선행 · 후행 모두 허용, 서로 걸면 순환만 (2026-12-01 수정안)", () => {
+    const tasks = [task("s"), task("a", { parentId: "s" }), task("b")];
+    expect(validateSchedule({ tasks, dependencies: [dep("s", "b")] })).toEqual([]);
+    expect(validateSchedule({ tasks, dependencies: [dep("b", "s")] })).toEqual([]);
+    expect(validateSchedule({ tasks, dependencies: [dep("s", "b"), dep("b", "s")] })).toEqual([
       { kind: "DEPENDENCY_CYCLE", taskIds: ["b", "s"], dependencyIds: ["b>s", "s>b"] },
     ]);
   });

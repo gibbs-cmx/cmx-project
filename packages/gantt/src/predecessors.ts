@@ -138,7 +138,7 @@ export function predecessorText(
 
 /**
  * 선행 작업 칸을 text 로 고쳤을 때 필요한 command — 빠진 것 RemoveDependency, 타입 · lag 가 바뀐 것 UpdateDependency,
- * 새것 AddDependency(id 는 makeId). 순환 · 요약 작업 · 중복 같은 규칙은 applyCommands 에서 걸린다.
+ * 새것 AddDependency(id 는 makeId). 순환 · 조상 · 자손 · 중복 같은 규칙은 applyCommands 에서 걸린다.
  * 바뀐 것이 없으면 빈 목록.
  */
 export function predecessorCommands(

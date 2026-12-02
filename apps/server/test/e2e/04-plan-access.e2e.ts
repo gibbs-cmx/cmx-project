@@ -1,6 +1,6 @@
 /**
- * 04. 일정 열람 범위 — 임시 기본값 (사용자 미확정, adr/0002-auth.md)
- * LAB 사용자 · 관리자 = 모든 일정, LOCAL(외부) 사용자 = 소유 · 편집자인 일정만. 비활성은 전부 거절
+ * 04. 일정 열람 범위 — 임시 기본값 (사용자 미확정, adr/0003-auth-lab-only.md)
+ * 로그인한 사용자 = 모든 일정 열람, 편집 = 소유자 · 지정 편집자 · 관리자. 비활성은 전부 거절
  */
 import type { GanttService } from "../../src/lambda/functions/api-server/gantt/gantt.service";
 
@@ -34,73 +34,57 @@ const post = (path: string, body: unknown, user: UserKey) =>
 const task = (taskId: string) => ({ type: "CreateTask", taskId, parentId: null, sortKey: taskId });
 
 describe("일정 열람 범위", () => {
-  it("LAB 사용자 · 관리자는 모든 일정을 보고, LOCAL 사용자는 자기 일정만 본다", async () => {
-    const labPlan = await createPlan("member1");
-    const guestPlan = await createPlan("guest");
-    for (const user of ["member2", "admin"] as const) {
-      expect(await listIds(user)).toEqual([labPlan, guestPlan]);
+  it("로그인한 사용자는 모든 일정을 본다 — 남의 일정은 열람만", async () => {
+    const plan1 = await createPlan("member1");
+    const plan2 = await createPlan("member2");
+    for (const user of ["member1", "member2", "member3", "admin"] as const) {
+      expect(await listIds(user)).toEqual([plan1, plan2]);
     }
-    expect(await listIds("guest")).toEqual([guestPlan]);
-    expect(await listIds("guest2")).toEqual([]);
-    // LAB 사용자는 외부 사용자 일정도 열람만 된다
-    expect((await getDoc(guestPlan, "member2")).body).toMatchObject({ canEdit: false });
+    const doc = await getDoc(plan1, "member3");
+    expect(doc.status).toBe(200);
+    expect(doc.body).toMatchObject({ canEdit: false, canManage: false });
   });
 
-  it("LOCAL 사용자에게 남의 일정은 없는 일정처럼 404 — 문서 · 수정 · 삭제 · 편집자 · command 모두", async () => {
+  it("편집자가 아닌 사용자 — 문서는 보이고 수정 · 삭제 · 편집자 · command 는 403", async () => {
     const id = await createPlan("member1");
-    expect((await getDoc(id, "guest")).status).toBe(404);
-    expect((await post(`plans/${id}/update`, { name: "x" }, "guest")).status).toBe(404);
-    expect((await post(`plans/${id}/delete`, {}, "guest")).status).toBe(404);
-    expect((await post(`plans/${id}/members`, { userIds: [] }, "guest")).status).toBe(404);
+    expect((await getDoc(id, "member3")).status).toBe(200);
+    expect((await post(`plans/${id}/update`, { name: "x" }, "member3")).status).toBe(403);
+    expect((await post(`plans/${id}/delete`, {}, "member3")).status).toBe(403);
+    expect((await post(`plans/${id}/members`, { userIds: [] }, "member3")).status).toBe(403);
     expect(
-      (await post(`plans/${id}/commands`, { baseVersion: 0, commands: [task("a")] }, "guest"))
+      (await post(`plans/${id}/commands`, { baseVersion: 0, commands: [task("a")] }, "member3"))
         .status,
-    ).toBe(404);
+    ).toBe(403);
     const row = await t.ctx.prisma.ganttPlan.findUniqueOrThrow({ where: { id } });
     expect(row).toMatchObject({ name: "일정", version: 0, deletedAt: null });
   });
 
-  it("편집자로 지정된 LOCAL 사용자는 보고 편집한다 — 빠지면 다시 404", async () => {
+  it("지정 편집자는 편집한다 — 빠지면 다시 열람만", async () => {
     const id = await createPlan("member1");
-    const set = await post(`plans/${id}/members`, { userIds: [t.s.users.guest.id] }, "member1");
+    const set = await post(`plans/${id}/members`, { userIds: [t.s.users.member3.id] }, "member1");
     expect(set.status).toBe(201);
-    expect(await listIds("guest")).toEqual([id]);
-    const doc = await getDoc(id, "guest");
+    const doc = await getDoc(id, "member3");
     expect(doc.body).toMatchObject({ canEdit: true, canManage: false });
     expect(
-      (await post(`plans/${id}/commands`, { baseVersion: 0, commands: [task("a")] }, "guest"))
+      (await post(`plans/${id}/commands`, { baseVersion: 0, commands: [task("a")] }, "member3"))
         .status,
     ).toBe(201);
-    expect((await post(`plans/${id}/delete`, {}, "guest")).status).toBe(403);
+    expect((await post(`plans/${id}/delete`, {}, "member3")).status).toBe(403);
 
     await post(`plans/${id}/members`, { userIds: [] }, "member1");
-    expect(await listIds("guest")).toEqual([]);
-    expect((await getDoc(id, "guest")).status).toBe(404);
+    expect((await getDoc(id, "member3")).body).toMatchObject({ canEdit: false });
   });
 
-  it("LOCAL 사용자가 만든 일정은 소유자로 편집 · 관리한다", async () => {
-    const id = await createPlan("guest");
-    expect((await getDoc(id, "guest")).body).toMatchObject({ canEdit: true, canManage: true });
-    expect(
-      (await post(`plans/${id}/members`, { userIds: [t.s.users.guest2.id] }, "guest")).status,
-    ).toBe(201);
-    expect(await listIds("guest2")).toEqual([id]);
-  });
-
-  it("비활성 사용자는 편집자로 넣을 수 없다 (LAB · LOCAL)", async () => {
+  it("비활성 사용자는 편집자로 넣을 수 없다", async () => {
     const id = await createPlan("member1");
-    for (const user of ["inactive", "guestInactive"] as const) {
-      const res = await post(`plans/${id}/members`, { userIds: [t.s.users[user].id] }, "member1");
-      expect(res.status).toBe(400);
-    }
+    const res = await post(`plans/${id}/members`, { userIds: [t.s.users.inactive.id] }, "member1");
+    expect(res.status).toBe(400);
   });
 
   it("비활성 사용자 토큰은 목록 · 만들기 · 문서 모두 401", async () => {
     const id = await createPlan("member1");
-    for (const user of ["inactive", "guestInactive"] as const) {
-      expect((await t.ctx.api.get("plans", { token: t.token(user) })).status).toBe(401);
-      expect((await post("plans", { name: "x", startDate: START }, user)).status).toBe(401);
-      expect((await getDoc(id, user)).status).toBe(401);
-    }
+    expect((await t.ctx.api.get("plans", { token: t.token("inactive") })).status).toBe(401);
+    expect((await post("plans", { name: "x", startDate: START }, "inactive")).status).toBe(401);
+    expect((await getDoc(id, "inactive")).status).toBe(401);
   });
 });

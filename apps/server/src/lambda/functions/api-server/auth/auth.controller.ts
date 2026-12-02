@@ -11,8 +11,7 @@ export class AuthController {
 
   @Post("login")
   @ApiOperation({
-    summary:
-      "로그인 — 연동 도메인(commax.com) 이메일은 lab-system 계정으로, 그 밖은 cmx-project 자체 계정으로 확인",
+    summary: "로그인 — 연구소 업무 시스템(lab-system) 계정으로 확인하고 cmx-project 토큰을 준다",
   })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto.email, dto.password);

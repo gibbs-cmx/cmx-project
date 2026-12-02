@@ -7,6 +7,7 @@ import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
 
 import {
   CreateGanttPlanDto,
+  DuplicateGanttPlanDto,
   GanttCommandsDto,
   SetGanttMembersDto,
   UpdateGanttPlanDto,
@@ -24,7 +25,7 @@ export class GanttController {
   constructor(private ganttService: GanttService) {}
 
   @Get()
-  @ApiOperation({ summary: "일정 목록 (삭제된 것 제외, LOCAL 사용자는 소유 · 편집자 일정만)" })
+  @ApiOperation({ summary: "일정 목록 (삭제된 것 제외)" })
   list(@CurrentUser() user: AuthUser) {
     return this.ganttService.list(user);
   }
@@ -55,6 +56,16 @@ export class GanttController {
   @ApiOperation({ summary: "삭제 (표시만) — 소유자 · 관리자" })
   remove(@CurrentUser() user: AuthUser, @Param("planId", ParseIntPipe) planId: number) {
     return this.ganttService.remove(user, planId);
+  }
+
+  @Post(":planId/duplicate")
+  @ApiOperation({ summary: "복제 — 작업 · 의존성을 그대로 새 일정으로 (만든 사람이 소유자)" })
+  duplicate(
+    @CurrentUser() user: AuthUser,
+    @Param("planId", ParseIntPipe) planId: number,
+    @Body() dto: DuplicateGanttPlanDto,
+  ) {
+    return this.ganttService.duplicate(user, planId, dto);
   }
 
   @Post(":planId/members")
