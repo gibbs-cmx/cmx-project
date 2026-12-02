@@ -1,12 +1,6 @@
 import type { PrismaClient, User } from "@prisma/client";
-import { hashSync } from "bcryptjs";
 
 import { assertE2eDatabaseUrl } from "./env";
-
-/** LOCAL 시드 계정 비밀번호 */
-export const PASSWORD = "test1234";
-// cost 4 — 테스트 속도용 (bcrypt.compare 는 해시에 적힌 cost 를 따른다)
-const PASSWORD_HASH = hashSync(PASSWORD, 4);
 
 /** 모든 테이블 (schema.prisma 의 @@map) */
 const TABLES = [
@@ -31,27 +25,17 @@ export async function truncateAll(prisma: PrismaClient): Promise<void> {
 interface UserSeed {
   email: string;
   name: string;
-  provider: "LAB" | "LOCAL";
   role?: "USER" | "ADMIN";
   isActive?: boolean;
 }
 
-/** 가짜 이메일만 — LAB 은 연동 도메인(commax.com) */
+/** 가짜 이메일만 — 모두 lab-system 계정으로 로그인한 사용자 */
 const USER_SEEDS = {
-  admin: { email: "e2e-admin@commax.com", name: "관리자", provider: "LAB", role: "ADMIN" },
-  member1: { email: "e2e-member1@commax.com", name: "김구성", provider: "LAB" },
-  member2: { email: "e2e-member2@commax.com", name: "박구성", provider: "LAB" },
-  member3: { email: "e2e-member3@commax.com", name: "이구성", provider: "LAB" },
-  inactive: { email: "e2e-inactive@commax.com", name: "퇴사자", provider: "LAB", isActive: false },
-  /** 외부(LOCAL) 사용자 */
-  guest: { email: "guest@e2e.example", name: "외부일", provider: "LOCAL" },
-  guest2: { email: "guest2@e2e.example", name: "외부이", provider: "LOCAL" },
-  guestInactive: {
-    email: "guest-off@e2e.example",
-    name: "외부끔",
-    provider: "LOCAL",
-    isActive: false,
-  },
+  admin: { email: "e2e-admin@commax.com", name: "관리자", role: "ADMIN" },
+  member1: { email: "e2e-member1@commax.com", name: "김구성" },
+  member2: { email: "e2e-member2@commax.com", name: "박구성" },
+  member3: { email: "e2e-member3@commax.com", name: "이구성" },
+  inactive: { email: "e2e-inactive@commax.com", name: "퇴사자", isActive: false },
 } satisfies Record<string, UserSeed>;
 
 export type UserKey = keyof typeof USER_SEEDS;
@@ -65,12 +49,8 @@ export async function resetAndSeed(prisma: PrismaClient): Promise<Seeded> {
   await truncateAll(prisma);
   const entries = Object.entries(USER_SEEDS) as [UserKey, UserSeed][];
   // 키 순서대로 id 1, 2, … — admin = 1
-  await prisma.user.createMany({
-    data: entries.map(([, u]) => ({
-      ...u,
-      passwordHash: u.provider === "LOCAL" ? PASSWORD_HASH : null,
-    })),
-  });
+  // provider 는 더 이상 쓰지 않는 열 (NOT NULL 이라 LAB)
+  await prisma.user.createMany({ data: entries.map(([, u]) => ({ ...u, provider: "LAB" })) });
   const rows = await prisma.user.findMany();
   const users = Object.fromEntries(
     entries.map(([key, u]) => [key, rows.find((r) => r.email === u.email)]),

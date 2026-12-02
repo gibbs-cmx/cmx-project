@@ -17,7 +17,8 @@ enum UserRole {
   ADMIN
 }
 
-/// 로그인 방식 — LAB = lab-system 계정 연동(연동 도메인 이메일), LOCAL = cmx-project 자체 계정
+/// 로그인 방식 — 더 이상 쓰지 않음 (모든 로그인을 lab-system 이 확인한다, adr/0003). 삭제는 사람과 상의
+/// LAB = lab-system 계정 연동, LOCAL = 예전 cmx-project 자체 계정
 enum AuthProvider {
   LAB
   LOCAL
@@ -26,15 +27,15 @@ enum AuthProvider {
 model User {
   /// PK
   id           Int          @id @default(autoincrement())
-  /// 이메일 (unique, 소문자). 로그인 식별자
+  /// 이메일 (unique, 소문자). 로그인 식별자 = lab-system 계정 이메일
   email        String       @unique
-  /// 이름 — LAB 사용자는 로그인할 때마다 lab-system 의 값으로 갱신
+  /// 이름 — 로그인할 때마다 lab-system 의 값으로 갱신
   name         String
-  /// 로그인 방식 — LAB(lab-system 로그인 API 로 확인) / LOCAL(이 표의 비밀번호 해시로 확인)
+  /// 로그인 방식 — 더 이상 쓰지 않음 (읽지 않는다, 새 행은 LAB). 삭제는 사람과 상의 (adr/0003)
   provider     AuthProvider
-  /// bcrypt 해시 — LOCAL 만. LAB 은 null (lab-system 비밀번호는 저장하지 않는다)
+  /// bcrypt 해시 — 더 이상 쓰지 않음 (예전 LOCAL 계정만 값이 있다, 읽지도 쓰지도 않는다). 삭제는 사람과 상의 (adr/0003)
   passwordHash String?      @map("password_hash")
-  /// 권한 — USER / ADMIN (관리자: 모든 일정 편집 · 관리, 외부 계정 만들기)
+  /// 권한 — USER / ADMIN (관리자: 모든 일정 편집 · 관리). cmx-project 의 값 — lab-system 과 맞추지 않는다
   role         UserRole     @default(USER)
   /// 사용 여부. false 면 로그인 · 모든 API 거절
   isActive     Boolean      @default(true) @map("is_active")
@@ -62,6 +63,8 @@ model GanttPlan {
   version   Int       @default(0)
   /// 소유자 (users.id) — 만든 사람
   ownerId   Int       @map("owner_id")
+  /// 마지막으로 고친 사람 (users.id) — 만들기 · 이름/시작일 수정 · command 저장 때 (null = 이 열이 생기기 전 기록)
+  updatedById Int?    @map("updated_by_id")
   /// 삭제 표시 시각 (null = 살아 있음)
   deletedAt DateTime? @map("deleted_at")
   /// 레코드 생성 시각
@@ -92,6 +95,12 @@ model GanttTask {
   progress     Int       @default(0)
   /// 자기 값: manual 작업이 정한 시작일 (auto 면 null)
   manualStart  DateTime? @map("manual_start") @db.Date
+  /// 담당 — 자유 글자 1~40자 (null = 없음, 계산에 쓰지 않는다)
+  owner        String?   @db.VarChar(40)
+  /// 비고 — 자유 글자 1~2000자 (산출물 · 작업 내역 등, null = 없음, 계산에 쓰지 않는다)
+  note         String?
+  /// 구분 — 자유 글자 1~20자 (막대 색 · 범례, null = 없음, 계산에 쓰지 않는다)
+  category     String?   @db.VarChar(20)
   /// 계산값: 시작일
   startDate    DateTime  @map("start_date") @db.Date
   /// 계산값: 화면 종료일 (포함, 마일스톤은 시작일과 같다)
@@ -136,7 +145,7 @@ model GanttMember {
   id        Int      @id @default(autoincrement())
   /// 일정 (gantt_plans.id)
   planId    Int      @map("plan_id")
-  /// 편집자 (users.id) — 편집 권한, LOCAL(외부) 사용자에게는 열람 권한도 된다
+  /// 편집자 (users.id) — 편집 권한
   userId    Int      @map("user_id")
   /// 레코드 생성 시각
   createdAt DateTime @default(now()) @map("created_at")

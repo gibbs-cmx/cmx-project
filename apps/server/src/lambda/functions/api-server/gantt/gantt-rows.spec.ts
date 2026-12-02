@@ -1,7 +1,7 @@
 import type { GanttDependency, GanttTask } from "@plan/gantt";
 import { describe, expect, it } from "vitest";
 
-import { diffById, planSpan, sameDependency, sameTask } from "./gantt-rows";
+import { diffById, sameDependency, sameTask } from "./gantt-rows";
 
 function task(id: string, over: Partial<GanttTask> = {}): GanttTask {
   return {
@@ -89,29 +89,5 @@ describe("diffById — 달라진 행 고르기", () => {
     );
     expect(diff.updated.map((d) => d.id)).toEqual(["d1", "d2"]);
     expect(diffById(before, before, sameDependency).updated).toEqual([]);
-  });
-});
-
-describe("planSpan — 목록의 전체 기간 · 진척률", () => {
-  it("작업이 없으면 모두 null", () => {
-    expect(planSpan([])).toEqual({ start: null, end: null, progress: null });
-  });
-
-  it("가장 이른 시작 ~ 가장 늦은 종료, 진척률은 기간 가중 평균(반올림)", () => {
-    const span = planSpan([
-      { startDate: "2026-11-18", endDate: "2026-11-30", calcDuration: 3, calcProgress: 100 },
-      { startDate: "2026-11-16", endDate: "2026-11-20", calcDuration: 1, calcProgress: 0 },
-    ]);
-    expect(span).toEqual({ start: "2026-11-16", end: "2026-11-30", progress: 75 });
-  });
-
-  it("기간 합이 0 이면(마일스톤만) 단순 평균", () => {
-    const m = { startDate: "2026-11-16", endDate: "2026-11-16", calcDuration: 0 };
-    expect(
-      planSpan([
-        { ...m, calcProgress: 0 },
-        { ...m, calcProgress: 50 },
-      ]).progress,
-    ).toBe(25);
   });
 });

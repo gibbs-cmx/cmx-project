@@ -1,8 +1,8 @@
 /**
- * lab-system 로그인 확인 — 인터페이스 뒤에 두어 테스트 · 로컬 개발에서 가짜로 바꾼다 (adr/0002-auth.md).
+ * lab-system 로그인 확인 — 인터페이스 뒤에 두어 테스트 · 로컬 개발에서 가짜로 바꾼다 (adr/0003-auth-lab-only.md).
  *
  * - http: lab-system API 의 POST /auth/login → GET /users/me (그 토큰으로). 토큰 · 비밀번호는 저장하지 않고 버린다
- * - mock: 실제로 부르지 않는다. cmx-project users 에 seed 된 LAB 사용자를 고정 개발 비밀번호로 통과 — production 에서는 켜지지 않는다
+ * - mock: 실제로 부르지 않는다. cmx-project users 에 있는 사용자(seed 된 개발 계정)를 고정 개발 비밀번호로 통과 — production 에서는 켜지지 않는다
  *
  * NestJS import 금지 (HttpLabAuthClient 는 fetch 를 주입받아 단위 테스트한다)
  */
@@ -121,7 +121,7 @@ export class HttpLabAuthClient implements LabAuthClient {
   }
 }
 
-/** 로컬 개발용 — seed 된 LAB 사용자 이름을 찾는 함수만 받는다 (Prisma 를 몰라도 되게) */
+/** 로컬 개발용 — seed 된 개발 사용자 이름을 찾는 함수만 받는다 (Prisma 를 몰라도 되게) */
 export class MockLabAuthClient implements LabAuthClient {
   constructor(private readonly findLabUser: (email: string) => Promise<LabUser | null>) {}
 

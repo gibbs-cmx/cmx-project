@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { normalizeEmail } from "./email";
 import {
   createLabAuthClient,
   HttpLabAuthClient,
@@ -7,25 +8,8 @@ import {
   MOCK_LAB_PASSWORD,
   MockLabAuthClient,
 } from "./lab-auth.client";
-import { isLabEmail, normalizeEmail, parseLabDomains } from "./lab-domains";
 
-describe("연동 도메인", () => {
-  it("기본값은 commax.com, 쉼표로 여러 개 · 대소문자 무시", () => {
-    expect(parseLabDomains(undefined)).toEqual(["commax.com"]);
-    expect(parseLabDomains(" ")).toEqual(["commax.com"]);
-    expect(parseLabDomains("Commax.com, example.org,")).toEqual(["commax.com", "example.org"]);
-  });
-
-  it("@ 뒤가 정확히 같아야 한다 — 하위 도메인 · 비슷한 이름은 아니다", () => {
-    const domains = ["commax.com"];
-    expect(isLabEmail("A@COMMAX.COM", domains)).toBe(true);
-    expect(isLabEmail(" a@commax.com ", domains)).toBe(true);
-    expect(isLabEmail("a@sub.commax.com", domains)).toBe(false);
-    expect(isLabEmail("a@notcommax.com", domains)).toBe(false);
-    expect(isLabEmail("a@commax.com.evil.io", domains)).toBe(false);
-    expect(isLabEmail("commax.com", domains)).toBe(false);
-  });
-
+describe("이메일", () => {
   it("이메일은 앞뒤 공백 제거 + 소문자", () => {
     expect(normalizeEmail("  Kim@Commax.COM ")).toBe("kim@commax.com");
   });

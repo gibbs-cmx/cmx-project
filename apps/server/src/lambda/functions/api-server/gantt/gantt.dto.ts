@@ -42,6 +42,15 @@ export class UpdateGanttPlanDto {
   startDate?: string;
 }
 
+export class DuplicateGanttPlanDto {
+  @ApiPropertyOptional({ example: "CDP-1004KR 개발 일정 (사본)", description: "없으면 '원래 이름 (사본)'" })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  name?: string;
+}
+
 export class SetGanttMembersDto {
   @ApiProperty({ example: [2, 3], description: "편집자 user id 전체 (교체)" })
   @IsArray()

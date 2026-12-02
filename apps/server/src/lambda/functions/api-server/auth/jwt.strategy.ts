@@ -29,7 +29,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   /**
    * 토큰이 유효해도 비활성(is_active=false) · 없는 사용자면 401 — 이미 발급된 토큰으로 계속 쓰지 못하게.
-   * 역할 · 로그인 방식은 토큰 값이 아니라 지금 DB 값 (요청마다 사용자 한 줄 조회)
+   * 역할은 토큰 값이 아니라 지금 DB 값 (요청마다 사용자 한 줄 조회)
    */
   async validate(payload: JwtPayload): Promise<AuthUser> {
     const row = await this.prisma.user.findUnique({ where: { id: payload.sub } });
@@ -39,7 +39,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       email: row.email,
       name: row.name,
       role: row.role,
-      provider: row.provider,
     };
   }
 }
