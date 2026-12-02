@@ -1,0 +1,48 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(cdk destroy *)",
+      "Bash(npx cdk destroy *)",
+      "Bash(cdk bootstrap*)",
+      "Bash(npx cdk bootstrap*)",
+      "Bash(cdk deploy --all*)",
+      "Bash(npx cdk deploy --all*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git push * --delete *)",
+      "Bash(* prisma migrate reset*)",
+      "Bash(* --force-reset*)",
+      "Bash(* --accept-data-loss*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_response.filePath // .tool_input.file_path' | { read -r f; npx prettier --write --ignore-unknown \"$f\" 2>/dev/null; } || true",
+            "timeout": 15,
+            "statusMessage": "prettier formatting..."
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.mjs\"",
+            "timeout": 10,
+            "statusMessage": "금지 명령인지 확인"
+          }
+        ]
+      }
+    ]
+  }
+}
