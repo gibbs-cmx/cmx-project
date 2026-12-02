@@ -1,0 +1,41 @@
+{
+  "app": "npx ts-node --prefer-ts-exts --project tsconfig.cdk.json bin/cdk.ts",
+  "watch": {
+    "include": ["bin/**", "lib/**"],
+    "exclude": ["README.md", "cdk*.json", "**/*.d.ts", "**/*.js", "node_modules", "dist"]
+  },
+  "context": {
+    "@aws-cdk/aws-lambda:recognizeLayerVersion": true,
+    "@aws-cdk/core:checkSecretUsage": true,
+    "@aws-cdk/core:target-partitions": ["aws"],
+    "@aws-cdk/aws-iam:minimizePolicies": true,
+    "env": {
+      "dev": {
+        "project": {
+          "account": "",
+          "profile": "aws-cmx-dev",
+          "region": "ap-northeast-2",
+          "team": "lab",
+          "service": "cmx-project",
+          "owner": "lab"
+        },
+        "corsOrigins": ["https://project.commax.biz"],
+        "domain": {
+          "zoneName": "commax.biz",
+          "web": "project",
+          "api": "project-api"
+        },
+        "cloudfrontCertificateArn": "arn:aws:acm:us-east-1:000000000000:certificate/REPLACE-WITH-LAB-SYSTEM-WILDCARD-CERT",
+        "labSystem": {
+          "ssmPrefix": "/lab-system/dev",
+          "availabilityZones": ["ap-northeast-2a", "ap-northeast-2c"]
+        },
+        "database": {
+          "name": "cmx_project",
+          "secretName": "cmx-project/dev/db"
+        },
+        "labAuthUrl": "https://lab-api.commax.biz/api/v1"
+      }
+    }
+  }
+}
