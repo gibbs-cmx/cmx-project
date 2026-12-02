@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>COMMAX Project — 편집 화면 가독성: 지금 / 제안 (목업)</title>
+    <!--
+  편집 화면이 "눈에 안 들어오는" 문제 — 지금 화면과 제안 2개를 같은 데이터로 위아래에 놓은 정적 목업.
+  근거 · 측정값은 docs/design/legibility-review.md.
+  데이터는 실제로 엑셀에서 옮긴 일정의 구조 그대로(25행, 3단계, 대부분 수동 일정, 진척 0%). 사람 이름은 없다(담당은 가상의 파트 이름).
+  "지금" 구역은 앱에서 getComputedStyle 로 뽑은 값(글자 크기 · 굵기 · 색 · 막대 높이)을 그대로 옮겨 그렸다.
+  한 구역만 보려면 주소 뒤에 ?show=구역id — now, now75, a, b, now-p, a-p, b-p
+-->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+    />
+    <style>
+      :root {
+        --paper: #f4f5f7;
+        --paper-soft: #fafafb;
+        --card: #fff;
+        --ink: #1a1d23;
+        --ink-soft: #2b2f38;
+        --sub: #4b5160;
+        --muted: #6b7280;
+        --faint: #8a909c;
+        --line: #e6e8ec;
+        --line-soft: #eef0f3;
+        --track: #f1f2f5;
+        --cobalt: #4263eb;
+        --info-bg: #f0f4ff;
+        --info-line: #d7e0fd;
+        --info-fg: #24306b;
+        --warn-bg: #fff4e5;
+        --warn-fg: #8a4b00;
+        --bad: #e0532f;
+        --sans:
+          "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui,
+          sans-serif;
+        --mono: "IBM Plex Mono", ui-monospace, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font: 14px/1.55 var(--sans);
+        word-break: keep-all;
+      }
+      .page {
+        width: 1392px;
+        margin: 0 auto;
+        padding: 28px 28px 80px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .lead {
+        margin: 0 0 8px;
+        color: var(--sub);
+        font-size: 13px;
+      }
+      section {
+        margin-top: 36px;
+      }
+      .sec-head {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        margin-bottom: 4px;
+      }
+      .sec-head h2 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+      }
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 8px;
+        border-radius: 999px;
+        font: 600 11px var(--mono);
+        background: var(--track);
+        color: var(--sub);
+      }
+      .tag.rec {
+        background: var(--info-bg);
+        color: var(--info-fg);
+        box-shadow: inset 0 0 0 1px var(--info-line);
+      }
+      .tag.off {
+        background: var(--warn-bg);
+        color: var(--warn-fg);
+      }
+      .diff {
+        margin: 0 0 10px;
+        color: var(--sub);
+        font-size: 12.5px;
+      }
+
+      /* ── 편집 카드 ── */
+      .card {
+        background: var(--card);
+        border-radius: 14px;
+        box-shadow:
+          0 0 0 1px var(--line),
+          0 1px 2px rgba(16, 24, 40, 0.04);
+        overflow: hidden;
+      }
+      .toolbar {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        height: 48px;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--line);
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--ink-soft);
+      }
+      .toolbar .b {
+        display: inline-flex;
+        align-items: center;
+        height: 36px;
+        padding: 0 9px;
+        border-radius: 8px;
+      }
+      .toolbar .b.dis {
+        color: #b9bcc3;
+      }
+      .toolbar .sep {
+        width: 1px;
+        height: 20px;
+        margin: 0 6px;
+        background: var(--line);
+      }
+      .toolbar .seg {
+        display: inline-flex;
+        padding: 3px;
+        border-radius: 10px;
+        background: var(--track);
+      }
+      .toolbar .seg span {
+        display: inline-flex;
+        align-items: center;
+        height: 30px;
+        padding: 0 13px;
+        border-radius: 8px;
+        color: var(--sub);
+      }
+      .toolbar .seg span.on {
+        background: #fff;
+        color: var(--ink);
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.1);
+      }
+      .split {
+        display: flex;
+      }
+      .grid {
+        flex: none;
+        width: 774px;
+        border-right: 1px solid var(--line);
+      }
+      .chart {
+        position: relative;
+        flex: 1;
+        min-width: 0;
+        margin-left: 5px;
+        border-left: 1px solid var(--line);
+        overflow: hidden;
+      }
+      .row,
+      .hrow {
+        display: grid;
+        grid-template-columns: 40px minmax(240px, 1fr) 56px 108px 100px 72px 84px 72px;
+      }
+      .hrow {
+        height: 44px;
+        background: var(--paper-soft);
+        border-bottom: 1px solid var(--line);
+      }
+      .row {
+        height: 30px;
+      }
+      .c {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        padding: 0 8px;
+        white-space: nowrap;
+      }
+      .c.r {
+        justify-content: flex-end;
+      }
+      .nm {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .chev {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        margin-right: 2px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--sub);
+      }
+      .nochev {
+        flex: none;
+        width: 22px;
+      }
+      .dia {
+        flex: none;
+        width: 8px;
+        height: 8px;
+        margin: 0 7px 0 1px;
+        background: var(--ink);
+        transform: rotate(45deg);
+      }
+      .status {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        height: 30px;
+        padding: 0 12px;
+        border-top: 1px solid var(--line);
+        background: var(--paper-soft);
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .status b {
+        font-family: var(--mono);
+        font-weight: 600;
+        color: var(--ink-soft);
+      }
+      .chead {
+        position: relative;
+        height: 44px;
+        background: var(--paper-soft);
+        border-bottom: 1px solid var(--line);
+      }
+      .cbody {
+        position: relative;
+      }
+      .abs {
+        position: absolute;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+        margin: 10px 2px 0;
+        color: var(--sub);
+        font-size: 12px;
+      }
+      .legend b {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .zoom75 {
+        zoom: 0.75;
+        width: 1781px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <h1>편집 화면 가독성 — 지금 / 제안</h1>
+      <p class="lead">
+        같은 일정(엑셀에서 옮긴 25행 · 3단계 · 대부분 수동 일정 · 진척 0%)을 지금 값과 제안 값으로
+        그렸다. 수치와 근거는
+        <code>docs/design/legibility-review.md</code>. 한 구역만 보려면
+        <code>?show=now | now75 | a | b | now-p | a-p | b-p</code>.
+      </p>
+      <div id="root"></div>
+    </div>
+
+    <script>
+      /* ───────── 데이터: 실제 일정의 구조 (날짜 그대로, 담당은 가상의 파트 이름) ───────── */
+      // [행, 깊이, 종류(S 요약 / T 작업 / M 마일스톤), 이름, 기간, 시작, 종료, 수동?]
+      const ROWS = [
+        [1, 0, "S", "Device Development", 177, "2026-10-01", "2027-06-18", 0],
+        [2, 1, "S", "Mid-end / Mobile Community Wallpad", 157, "2026-11-02", "2027-06-18", 0],
+        [3, 2, "T", "ES", 16, "2027-03-25", "2027-04-15", 1],
+        [4, 2, "T", "PP", 41, "2027-04-20", "2027-06-18", 1],
+        [5, 2, "M", "Test Sample Ready", 0, "2027-03-02", "2027-03-02", 1],
+        [6, 2, "M", "PP Sample Ready", 0, "2027-05-20", "2027-05-20", 1],
+        [7, 2, "T", "UI/UX", 11, "2026-11-02", "2026-11-16", 1],
+        [8, 2, "T", "SW Development", 103, "2026-11-02", "2027-03-31", 1],
+        [9, 1, "S", "Lobby / Guard Phone", 107, "2026-11-16", "2027-04-20", 0],
+        [10, 2, "T", "ES", 11, "2027-01-27", "2027-02-12", 1],
+        [11, 2, "T", "PP", 42, "2027-02-19", "2027-04-20", 1],
+        [12, 2, "M", "Test Sample Ready", 0, "2027-03-02", "2027-03-02", 1],
+        [13, 2, "M", "PP Sample Ready", 0, "2027-03-19", "2027-03-19", 1],
+        [14, 2, "T", "UI/UX", 15, "2026-11-16", "2026-12-04", 1],
+        [15, 2, "T", "SW Development", 68, "2026-12-21", "2027-03-31", 1],
+        [16, 1, "S", "Kiosk", 147, "2026-11-16", "2027-06-18", 0],
+        [17, 2, "T", "ES", 16, "2027-03-25", "2027-04-15", 1],
+        [18, 2, "T", "PP", 41, "2027-04-20", "2027-06-18", 1],
+        [19, 2, "M", "Test Sample Ready", 0, "2027-04-15", "2027-04-15", 1],
+        [20, 2, "M", "PP Sample Ready", 0, "2027-05-20", "2027-05-20", 1],
+        [21, 2, "T", "UI/UX", 15, "2026-11-16", "2026-12-04", 1],
+        [22, 2, "T", "SW Development", 62, "2027-02-01", "2027-04-30", 1],
+        [23, 1, "S", "Zigbee Gateway", 1, "2026-10-01", "2026-10-01", 0],
+        [24, 2, "T", "ES", 1, "2026-10-01", "2026-10-01", 0],
+        [25, 2, "T", "PP", 1, "2026-10-01", "2026-10-01", 0],
+      ].map(([n, depth, kind, name, dur, s, e, manual]) => ({
+        n,
+        depth,
+        kind,
+        name,
+        dur,
+        s,
+        e,
+        manual: !!manual,
+      }));
+
+      /** 진척이 들어간 경우 — 행 번호 → [진척 %, 담당(가상의 파트)] */
+      const PROGRESS = {
+        1: [9],
+        2: [10],
+        7: [100, "UX 파트"],
+        8: [20, "SW 1팀"],
+        9: [14],
+        14: [60, "UX 파트"],
+        16: [6],
+        21: [45, "UX 파트"],
+      };
+
+      const DAY = 86400000;
+      const dt = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+      const WD = "일월화수목금토";
+      const wd = (s) => WD[new Date(dt(s)).getUTCDay()];
+      const short = (s) => s.slice(2);
+      const TODAY = "2026-12-01";
+      const DW = 12; // 주 확대 — 하루 12px (앱과 같다)
+
+      /* ───────── 안별 값 ───────── */
+      const NOW = {
+        id: "now",
+        fs: 13,
+        numFont: "var(--mono)",
+        nameW: [600, 600, 400], // 깊이 0 · 1 · 그 밖(세부)
+        band: [null, null], // 요약 행 바탕 (깊이 0, 1)
+        sumNum: "var(--muted)", // 요약 행의 숫자 · 날짜 색
+        sumNumW: 400,
+        manualDateW: 500,
+        pin: { color: "var(--ink)", size: 12, sw: 2.2 },
+        autoDate: "var(--muted)",
+        wdColor: "var(--faint)",
+        dash: true, // 빈 칸의 "—"
+        zeroPct: "full", // 0% 일 때: full = 빈 막대 + 0% / text = 옅은 0% / none = 비움
+        unit: true, // 기간의 "일"
+        rowLine: "var(--line-soft)",
+        cellLine: "rgba(238,240,243,.7)",
+        headText: "var(--sub)",
+        bar: { h: 14, fill: "var(--info-line)", border: null, done: "var(--cobalt)", tab: true },
+        sum: { color: "var(--ink)", h: 5 },
+        label: "name", // 막대 옆 글자: name = 담당 없으면 이름 / owner = 담당만
+        edge: "all", // 화면 밖 표시: all = 모든 행 / sel = 고른 행만
+        weekend: "rgba(238,240,243,.3)",
+        weekLine: "rgba(238,240,243,.6)",
+        month: { fs: 11.5, color: "var(--sub)" },
+        week: { color: "var(--muted)" },
+        todayChip: false,
+        msDate: "dash", // 마일스톤 날짜: dash = 03-02 / slash = 3/2
+      };
+      const A = {
+        ...NOW,
+        id: "a",
+        nameW: [700, 600, 400],
+        band: ["#f1f2f5", "#fafafb"], // track · paper-soft (있는 토큰)
+        sumNum: "var(--sub)",
+        sumNumW: 500,
+        manualDateW: 400,
+        pin: { color: "var(--faint)", size: 11, sw: 1.8 },
+        wdColor: "var(--muted)",
+        dash: false,
+        zeroPct: "text",
+        unit: false,
+        rowLine: "var(--line)",
+        cellLine: "transparent",
+        headText: "var(--ink-soft)",
+        bar: {
+          h: 16,
+          fill: "var(--info-line)",
+          border: "var(--cobalt)",
+          done: "var(--cobalt)",
+          tab: false,
+        },
+        sum: { color: "var(--sub)", h: 5 },
+        label: "owner",
+        edge: "sel",
+        weekend: "#f7f8fa",
+        weekLine: "var(--line-soft)",
+        month: { fs: 12, color: "var(--ink-soft)" },
+        week: { color: "var(--sub)" },
+        todayChip: true,
+        msDate: "slash",
+      };
+      const B = {
+        ...A,
+        id: "b",
+        fs: 14,
+        numFont: "var(--sans)", // Pretendard + tabular-nums (DESIGN.md "숫자는 항상 mono" 벗어남)
+        nameW: [700, 700, 400],
+        band: ["#e9ecf1", "#f4f5f7"],
+        sumNum: "var(--ink-soft)",
+        sumNumW: 600,
+        zeroPct: "none",
+        rowLine: "#dadde3",
+        bar: { h: 18, fill: "#6583f0", border: null, done: "#2a41b0", tab: false },
+        sum: { color: "var(--ink)", h: 6 },
+        weekend: "#f1f2f5",
+        weekLine: "#e6e8ec",
+      };
+
+      /* ───────── 그리기 ───────── */
+      const PIN = (p) =>
+        `<svg width="${p.size}" height="${p.size}" viewBox="0 0 24 24" fill="none" stroke="${p.color}" stroke-width="${p.sw}" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>`;
+      const CHEV = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`;
+      const ARROW = (dir, color) =>
+        `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${dir < 0 ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"}"/></svg>`;
+
+      function render(V, opt) {
+        const winStart = dt(opt.win);
+        const SEL = opt.sel; // 고른 행
+        const prog = opt.progress ? PROGRESS : {};
+        const num = `font-family:${V.numFont};font-variant-numeric:tabular-nums;`;
+        const idx = (s) => Math.round((dt(s) - winStart) / DAY);
+        const W = opt.chartW; // 보이는 차트 폭
+        const days = Math.ceil(W / DW) + 1;
+
+        /* 표 */
+        let g = `<div class="hrow" style="font-size:12px;font-weight:600;color:${V.headText}">
+          <div class="c"></div><div class="c" style="border-right:1px solid ${V.cellLine === "transparent" ? "var(--line-soft)" : V.cellLine}">작업 이름</div>
+          <div class="c r">${V.unit ? "기간" : "기간(일)"}</div><div class="c">시작</div><div class="c">종료</div><div class="c">선행</div><div class="c">담당</div><div class="c r">진척</div></div>`;
+        for (const r of ROWS) {
+          const sum = r.kind === "S";
+          const [pct = 0, owner = ""] = prog[r.n] || [];
+          const band = sum ? V.band[r.depth] : null;
+          const bg = r.n === SEL ? "var(--info-bg)" : band || "#fff";
+          const cl = `border-right:1px solid ${V.cellLine};`;
+          const nameLine =
+            V.cellLine === "transparent" ? "border-right:1px solid var(--line-soft);" : cl;
+          const numColor = sum ? V.sumNum : "var(--ink)";
+          const numW = sum ? V.sumNumW : 400;
+          const date = (s, isStart) => {
+            const auto = !sum && !r.manual;
+            const color = sum ? V.sumNum : auto && isStart ? V.autoDate : "var(--ink)";
+            const w = sum ? V.sumNumW : isStart && r.manual ? V.manualDateW : 400;
+            return `<span style="display:flex;align-items:baseline;color:${color};font-weight:${w}"><span style="${num}">${short(s)}</span><span style="margin-left:5px;font-size:11px;color:${V.wdColor};${V === NOW ? "" : "font-weight:400"}">${wd(s)}</span></span>`;
+          };
+          const dash = V.dash && !sum ? `<span style="color:var(--muted)">—</span>` : "";
+          let pctCell;
+          if (pct === 0 && V.zeroPct === "none") pctCell = "";
+          else if (pct === 0 && V.zeroPct === "text")
+            pctCell = `<span style="${num}color:var(--muted)">0%</span>`;
+          else
+            pctCell = `<span style="display:inline-block;width:${V === NOW ? 18 : 24}px;height:4px;margin-right:${V === NOW ? 5 : 6}px;border-radius:2px;background:var(--line);overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:var(--cobalt)"></span></span><span style="${num}color:${numColor};font-weight:${numW}">${pct}%</span>`;
+          g += `<div class="row" style="font-size:${V.fs}px;background:${bg};border-bottom:1px solid ${V.rowLine}">
+            <div class="c r" style="${cl}${num}font-size:12px;color:var(--muted);padding-right:8px">${r.n}</div>
+            <div class="c" style="${nameLine}"><span style="display:flex;align-items:center;min-width:0;padding-left:${r.depth * 18}px">
+              ${sum ? `<span class="chev">${CHEV}</span>` : `<span class="nochev"></span>`}
+              ${r.kind === "M" ? `<span class="dia"></span>` : ""}
+              <span class="nm" style="font-weight:${V.nameW[Math.min(r.depth, 2)]}">${r.name}</span></span></div>
+            <div class="c r" style="${cl}${num}color:${r.kind === "M" && !V.unit ? "var(--muted)" : numColor};font-weight:${numW}">${r.dur}${V.unit ? "일" : ""}</div>
+            <div class="c" style="${cl}gap:4px;${r.n === SEL ? "box-shadow:inset 0 0 0 2px var(--cobalt);" : ""}">${!sum && r.manual ? PIN(V.pin) : ""}${date(r.s, true)}</div>
+            <div class="c" style="${cl}">${date(r.e, false)}</div>
+            <div class="c" style="${cl}">${dash}</div>
+            <div class="c" style="${cl}">${owner ? `<span class="nm">${owner}</span>` : dash}</div>
+            <div class="c r">${pctCell}</div>
+          </div>`;
+        }
+
+        /* 차트 머리글 */
+        let h = "";
+        let b = "";
+        const bodyH = ROWS.length * 30;
+        for (let i = 0; i < days; i++) {
+          const t = new Date(winStart + i * DAY);
+          const dow = t.getUTCDay();
+          const x = i * DW;
+          if (dow === 0 || dow === 6) {
+            b += `<div class="abs" style="left:${x}px;top:0;width:${DW}px;height:${bodyH}px;background:${V.weekend}"></div>`;
+            if (V === NOW)
+              h += `<div class="abs" style="left:${x}px;top:22px;width:${DW}px;height:22px;background:rgba(238,240,243,.45)"></div>`;
+          }
+          if (dow === 1) {
+            b += `<div class="abs" style="left:${x}px;top:0;width:1px;height:${bodyH}px;background:${V.weekLine}"></div>`;
+            h += `<div class="abs" style="left:${x}px;top:22px;width:1px;height:22px;background:var(--line-soft)"></div>
+              <div class="abs" style="left:${x + 5}px;top:25px;font:400 11px var(--mono);color:${V.week.color}">${t.getUTCMonth() + 1}/${t.getUTCDate()}</div>`;
+          }
+          if (t.getUTCDate() === 1 || i === 0) {
+            h += `<div class="abs" style="left:${x}px;top:0;width:1px;height:22px;background:var(--line-soft)"></div>
+              <div class="abs" style="left:${x + 6}px;top:2px;font-size:${V.month.fs}px;font-weight:600;color:${V.month.color};white-space:nowrap">${t.getUTCFullYear()}년 ${t.getUTCMonth() + 1}월</div>`;
+          }
+        }
+        h += `<div class="abs" style="left:0;right:0;top:22px;height:1px;background:var(--line-soft)"></div>`;
+
+        /* 행 바탕 · 막대 */
+        ROWS.forEach((r, i) => {
+          const top = i * 30;
+          const cy = top + 15;
+          const sum = r.kind === "S";
+          const [pct = 0, owner = ""] = prog[r.n] || [];
+          const band = sum ? V.band[r.depth] : null;
+          if (r.n === SEL)
+            b += `<div class="abs" style="left:0;right:0;top:${top}px;height:30px;background:var(--info-bg);opacity:.9"></div>`;
+          else if (band)
+            b += `<div class="abs" style="left:0;right:0;top:${top}px;height:30px;background:${band};mix-blend-mode:multiply"></div>`;
+          b += `<div class="abs" style="left:0;right:0;top:${top + 29}px;height:1px;background:${V.rowLine === "var(--line-soft)" ? "rgba(238,240,243,.6)" : V.rowLine}"></div>`;
+          const x = idx(r.s) * DW;
+          const w = (idx(r.e) - idx(r.s) + 1) * DW;
+          const out = x + w <= 0 ? -1 : x >= W ? 1 : 0;
+          if (out !== 0) {
+            if (V.edge === "all" || r.n === SEL)
+              b += `<div class="abs" style="${out < 0 ? "left:4px" : `left:${W - 20}px`};top:${cy - 7}px">${ARROW(out, r.n === SEL && V.edge === "sel" ? "var(--cobalt)" : "var(--faint)")}</div>`;
+            return;
+          }
+          let labelX;
+          if (r.kind === "M") {
+            const s = V === NOW ? 10 : 12;
+            b += `<div class="abs" style="left:${x + 2}px;top:${cy - s / 2}px;width:${s}px;height:${s}px;background:var(--ink);transform:rotate(45deg);box-shadow:0 0 0 1.5px #fff"></div>`;
+            labelX = x + 26;
+            const md = r.s.slice(5);
+            const txt = V.msDate === "slash" ? `${+md.slice(0, 2)}/${+md.slice(3)}` : md;
+            b += `<div class="abs" style="left:${labelX}px;top:${cy - 9}px;font-size:12px;${V === NOW ? "" : num}color:${V === NOW ? "var(--sub)" : "var(--ink-soft)"};white-space:nowrap">${txt}</div>`;
+            return;
+          }
+          if (sum) {
+            const sh = V.sum.h;
+            const ww = Math.max(w, 2);
+            b += `<div class="abs" style="left:${x}px;top:${cy - sh / 2 - 1}px;width:${ww}px;height:${sh + 5}px;background:${V.sum.color};clip-path:polygon(0 0,100% 0,100% 100%,calc(100% - 5px) ${sh}px,5px ${sh}px,0 100%)"></div>`;
+          } else {
+            const bh = V.bar.h;
+            b += `<div class="abs" style="left:${x}px;top:${cy - bh / 2}px;width:${w}px;height:${bh}px;border-radius:3px;background:${V.bar.fill};${V.bar.border ? `box-shadow:inset 0 0 0 1px ${V.bar.border};` : ""}overflow:hidden"><div style="width:${pct}%;height:100%;background:${V.bar.done}"></div></div>`;
+            if (V.bar.tab && r.manual)
+              b += `<div class="abs" style="left:${x}px;top:${cy - bh / 2 - 2}px;width:3px;height:${bh + 4}px;border-radius:1px;background:var(--ink)"></div>`;
+          }
+          const text = V.label === "name" ? owner || r.name : sum ? "" : owner;
+          if (text)
+            b += `<div class="abs" style="left:${x + w + 10}px;top:${cy - 9}px;font-size:12px;font-weight:${sum && !owner ? 600 : 400};color:var(--sub);white-space:nowrap">${text}</div>`;
+        });
+
+        /* 오늘 선 */
+        const tx = idx(TODAY) * DW + DW / 2;
+        if (tx > 0 && tx < W) {
+          b += `<div class="abs" style="left:${tx}px;top:0;height:${bodyH}px;border-left:1.5px dashed var(--bad)"></div>`;
+          if (V.todayChip)
+            h += `<div class="abs" style="left:${tx - 5}px;top:37px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:7px solid var(--bad)"></div>`;
+        }
+
+        return `<div class="card">
+          <div class="toolbar">
+            <span class="b">+ 작업</span><span class="b">◇ 마일스톤</span><span class="sep"></span>
+            <span class="b dis">내어쓰기</span><span class="b dis">들여쓰기</span><span class="sep"></span>
+            <span class="b dis">연결</span><span class="b dis">삭제</span>
+            <span style="flex:1"></span>
+            <span class="seg"><span>일</span><span class="on">주</span><span>월</span></span>
+            <span class="b">맞춤</span><span class="b">오늘</span>
+          </div>
+          <div class="split">
+            <div class="grid" role="img" aria-label="작업 표">${g}</div>
+            <div class="chart"><div class="chead">${h}</div><div class="cbody" style="height:${bodyH}px">${b}</div></div>
+          </div>
+          <div class="status">작업 <b>25</b> · 완료 <b>${opt.progress ? 1 : 0}</b> · 끝나는 날 <b>2027-06-18</b></div>
+        </div>`;
+      }
+
+      /* ───────── 구역 ───────── */
+      const W100 = 1336 - 774 - 7;
+      const W75 = 1781 - 774 - 7;
+      const WIN = "2027-02-22"; // 사용자가 보던 구간 (2~4월)
+      const WINP = "2026-11-09"; // 오늘(12-01)이 보이는 구간
+      const SECTIONS = [
+        {
+          id: "now",
+          title: "지금 — 100% 로 볼 때",
+          tag: ["현재", ""],
+          diff: "앱에서 잰 값 그대로: 글자 13px, 막대 #D7E0FD(흰 바탕 대비 1.31:1), 줄 선 #EEF0F3(1.14:1), 대분류와 중분류가 같은 굵기(600), 수동 시작일이 화면에서 가장 굵다(500 + 핀).",
+          html: () => render(NOW, { win: WIN, sel: 13, chartW: W100 }),
+        },
+        {
+          id: "now75",
+          title: "지금 — 브라우저 75% 로 볼 때 (사용자가 본 화면)",
+          tag: ["현재 · 75%", ""],
+          diff: "같은 화면을 0.75 배로 줄였다. 표 글자 13 → 9.75px, 머리글 · 행 번호 12 → 9px, 요일 11 → 8.25px. 1px 선은 더 옅어진다. 사용자가 올린 캡처의 행 간격(22.5px)과 같다.",
+          html: () =>
+            `<div class="zoom75">${render(NOW, { win: WIN, sel: 13, chartW: W75 })}</div>`,
+        },
+        {
+          id: "a",
+          title: "제안 A — 차분한 안",
+          tag: ["추천", "rec"],
+          diff: '토큰은 그대로 두고 쓰는 곳만 바꾼다: 대 · 중분류 행에 띠(track · paper-soft) + 굵기 700/600/400, 빈 칸의 "—" 와 빈 진척 막대를 없앰, 핀은 작고 옅게 · 날짜 굵기 통일, 막대에 cobalt 1px 테두리(가장자리 대비 1.31 → 4.98:1) · 높이 16, 요약 막대는 sub 색, 막대 옆 이름 반복 없음, ‹ › 는 고른 행만.',
+          html: () => render(A, { win: WIN, sel: 13, chartW: W100 }),
+        },
+        {
+          id: "b",
+          title: "제안 B — 대비 강한 안",
+          tag: ["DESIGN.md 벗어남", "off"],
+          diff: 'A 에 더해: 표 글자 14px, 숫자 · 날짜를 Pretendard 고정폭 숫자로(mono 아님), 막대를 속이 찬 #6583F0(3.47:1) · 높이 18, 띠를 더 진하게(#E9ECF1 · #F4F5F7), 줄 선 #DADDE3(1.36:1), 0% 는 비움. 벗어나는 곳: "숫자는 항상 mono", 표 글자 13px, 새 색 4개.',
+          html: () => render(B, { win: WIN, sel: 13, chartW: W100 }),
+        },
+        {
+          id: "now-p",
+          title: "진척이 들어간 경우 — 지금",
+          tag: ["현재", ""],
+          diff: "오늘(12-01)이 보이는 구간. 진척 · 담당이 일부 행에만 있을 때.",
+          html: () => render(NOW, { win: WINP, sel: 0, chartW: W100, progress: true }),
+        },
+        {
+          id: "a-p",
+          title: "진척이 들어간 경우 — 제안 A",
+          tag: ["추천", "rec"],
+          diff: '진척이 있는 행만 작은 막대 + 진한 숫자가 나와서 "어디가 진행 중인지"가 열에서 바로 보인다. 막대 옆에는 담당만.',
+          html: () => render(A, { win: WINP, sel: 0, chartW: W100, progress: true }),
+        },
+        {
+          id: "b-p",
+          title: "진척이 들어간 경우 — 제안 B",
+          tag: ["DESIGN.md 벗어남", "off"],
+          diff: "한 일 #2A41B0 / 남은 일 #6583F0.",
+          html: () => render(B, { win: WINP, sel: 0, chartW: W100, progress: true }),
+        },
+      ];
+      const show = new URLSearchParams(location.search).get("show");
+      document.getElementById("root").innerHTML = SECTIONS.filter(
+        (s) => !show || show.split(",").includes(s.id),
+      )
+        .map(
+          (s) => `<section id="${s.id}">
+            <div class="sec-head"><h2>${s.title}</h2><span class="tag ${s.tag[1]}">${s.tag[0]}</span></div>
+            <p class="diff">${s.diff}</p>${s.html()}</section>`,
+        )
+        .join("");
+    </script>
+  </body>
+</html>

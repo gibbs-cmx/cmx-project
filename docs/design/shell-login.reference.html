@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>COMMAX Project — 로그인 · 틀 · 로고 (목업)</title>
+    <!--
+  로그인 화면 · 포털 틀(사이드바) · 로고 — docs/design/ux-review.md. 색 · 글꼴은 docs/2.design/DESIGN.md 토큰 그대로.
+  제품 이름 "COMMAX Project", 로고 = 계단처럼 어긋난 막대 3개 (추천안 — 사용자 확정 전).
+  한 구역만 보려면 주소 뒤에 ?show=login | shell | states
+-->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+    />
+    <style>
+      :root {
+        --paper: #f4f5f7;
+        --paper-soft: #fafafb;
+        --card: #fff;
+        --ink: #1a1d23;
+        --ink-soft: #2b2f38;
+        --sub: #4b5160;
+        --muted: #6b7280;
+        --faint: #8a909c;
+        --line: #e6e8ec;
+        --line-soft: #eef0f3;
+        --line-strong: #e3e5ea;
+        --track: #f1f2f5;
+        --cobalt: #4263eb;
+        --link: #3451d1;
+        --info-bg: #f0f4ff;
+        --info-line: #d7e0fd;
+        --info-fg: #24306b;
+        --bad-bg: #fdece8;
+        --bad-fg: #a3311a;
+        --bad: #e0532f;
+        --warn-bg: #fff4e5;
+        --warn-fg: #8a4b00;
+        --side-raised: #24272e;
+        --side-text: #b9bbc0;
+        --ring: 0 0 0 1px var(--line), 0 1px 2px rgba(16, 24, 40, 0.04);
+        --sans:
+          "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui,
+          sans-serif;
+        --mono: "IBM Plex Mono", ui-monospace, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #e9ebef;
+        color: var(--ink);
+        font: 14px/1.55 var(--sans);
+        word-break: keep-all;
+      }
+      .num {
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .doc {
+        width: 1440px;
+        margin: 0 auto;
+        padding: 28px 0 60px;
+      }
+      .cap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 26px 52px 10px;
+      }
+      .cap h2 {
+        margin: 0;
+        font-size: 15px;
+      }
+      .cap p {
+        margin: 0;
+        color: var(--sub);
+        font-size: 12.5px;
+        flex-basis: 100%;
+      }
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 7px;
+        border-radius: 6px;
+        font: 600 11px var(--mono);
+      }
+      .tag.p1 {
+        background: var(--info-bg);
+        color: var(--info-fg);
+        box-shadow: inset 0 0 0 1px var(--info-line);
+      }
+      .tag.ask {
+        background: var(--warn-bg);
+        color: var(--warn-fg);
+      }
+      .logo {
+        border-radius: 10px;
+        background: var(--ink);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+      }
+      /* 로그인 */
+      .login {
+        width: 1440px;
+        height: 860px;
+        display: flex;
+        box-shadow: 0 0 0 1px #d9dce2;
+      }
+      .bp {
+        flex: 1;
+        background: var(--ink);
+        color: #fff;
+        padding: 48px 56px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .bp .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .bp .brand .logo {
+        background: #fff;
+        width: 32px;
+        height: 32px;
+      }
+      .bp h1 {
+        margin: 0;
+        font-size: 40px;
+        line-height: 1.25;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+      }
+      .bp p {
+        margin: 24px 0 28px;
+        max-width: 460px;
+        font-size: 15px;
+        line-height: 1.7;
+        color: var(--side-text);
+      }
+      .mini {
+        width: 480px;
+        border-radius: 14px;
+        border: 1px solid #2c2f35;
+        background: var(--side-raised);
+        padding: 16px 18px 18px;
+      }
+      .mini .hd {
+        display: flex;
+        justify-content: space-between;
+        font: 500 10.5px var(--mono);
+        color: #7f838b;
+        margin-bottom: 10px;
+      }
+      .mini .rw {
+        position: relative;
+        height: 22px;
+        display: flex;
+        align-items: center;
+        font-size: 11.5px;
+        color: #c9cbd0;
+      }
+      .mini .rw span {
+        width: 112px;
+        flex: none;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .mini .rw > div {
+        position: relative;
+        flex: 1;
+        height: 100%;
+      }
+      .mini .b {
+        position: absolute;
+        top: 6px;
+        height: 10px;
+        border-radius: 3px;
+        background: #3a3f4a;
+        overflow: hidden;
+      }
+      .mini .b i {
+        display: block;
+        height: 100%;
+        background: var(--cobalt);
+      }
+      .mini .m {
+        position: absolute;
+        top: 6px;
+        width: 10px;
+        height: 10px;
+        background: #fff;
+        transform: rotate(45deg);
+      }
+      .mini .t {
+        position: absolute;
+        top: -4px;
+        bottom: -4px;
+        width: 1.5px;
+        background: var(--bad);
+      }
+      .bp small {
+        font-size: 12px;
+        color: #8a8d93;
+      }
+      .fp {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--paper);
+      }
+      .form {
+        width: 380px;
+      }
+      .form h2 {
+        margin: 0;
+        font-size: 24px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      .form > p {
+        margin: 6px 0 24px;
+        color: var(--muted);
+      }
+      .fl {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        margin-bottom: 8px;
+      }
+      .in {
+        height: 48px;
+        border-radius: 10px;
+        background: var(--card);
+        box-shadow: inset 0 0 0 1px var(--line-strong);
+        display: flex;
+        align-items: center;
+        padding: 0 14px;
+        font-size: 15px;
+        margin-bottom: 16px;
+      }
+      .in.focus {
+        box-shadow:
+          inset 0 0 0 1.5px var(--cobalt),
+          0 0 0 4px rgba(66, 99, 235, 0.12);
+      }
+      .go {
+        height: 50px;
+        border-radius: 12px;
+        background: var(--ink);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        font-size: 15px;
+        margin-top: 8px;
+      }
+      .err {
+        border-radius: 10px;
+        background: var(--bad-bg);
+        color: var(--bad-fg);
+        padding: 10px 14px;
+        font-size: 13px;
+        margin-bottom: 8px;
+      }
+      .err b {
+        display: block;
+      }
+      .help {
+        margin-top: 18px;
+        font-size: 12.5px;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+      .help a {
+        color: var(--link);
+        text-decoration: none;
+      }
+      /* 틀 */
+      .row {
+        display: flex;
+        gap: 24px;
+        padding: 0 52px;
+        align-items: flex-start;
+      }
+      .box {
+        background: var(--paper);
+        box-shadow: 0 0 0 1px #d9dce2;
+        display: flex;
+        height: 440px;
+        overflow: hidden;
+      }
+      .side {
+        width: 232px;
+        flex: none;
+        background: var(--card);
+        border-right: 1px solid var(--line);
+        padding: 24px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 8px;
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .nav a {
+        height: 40px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 12px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--ink);
+        background: var(--track);
+        text-decoration: none;
+      }
+      .user {
+        margin-top: auto;
+        border-top: 1px solid var(--line-soft);
+        padding: 16px 4px 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .av {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: var(--track);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        color: var(--ink-soft);
+        flex: none;
+      }
+      .user b {
+        display: block;
+        font-size: 14px;
+      }
+      .user span {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .rail {
+        width: 56px;
+        flex: none;
+        background: var(--card);
+        border-right: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 14px 0;
+        gap: 14px;
+      }
+      .rail a {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+        color: var(--ink);
+        background: var(--track);
+        font-size: 10px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .rail .tg {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--muted);
+      }
+      .body {
+        flex: 1;
+        padding: 26px 28px;
+        min-width: 0;
+      }
+      .sk {
+        height: 14px;
+        border-radius: 7px;
+        background: var(--line);
+        margin-bottom: 12px;
+      }
+      .skc {
+        background: var(--card);
+        border-radius: 14px;
+        box-shadow: var(--ring);
+        height: 300px;
+        margin-top: 20px;
+      }
+      .spec {
+        background: var(--card);
+        border-radius: 14px;
+        box-shadow: var(--ring);
+        padding: 20px 22px;
+        width: 360px;
+      }
+      .spec h3 {
+        margin: 0 0 12px;
+        font-size: 14px;
+      }
+      .spec .lg {
+        display: flex;
+        align-items: flex-end;
+        gap: 16px;
+        margin-bottom: 14px;
+      }
+      .spec .on-ink {
+        background: var(--ink);
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #fff;
+        font-weight: 700;
+        font-size: 16px;
+        margin-bottom: 12px;
+      }
+      .spec p {
+        margin: 0;
+        font-size: 12.5px;
+        color: var(--sub);
+        line-height: 1.6;
+      }
+      .phone {
+        width: 390px;
+        height: 700px;
+        background: var(--paper);
+        box-shadow: 0 0 0 1px #d9dce2;
+        border-radius: 22px;
+        overflow: hidden;
+        flex: none;
+      }
+      .phone .bp {
+        padding: 24px 24px 26px;
+        display: block;
+      }
+      .phone .bp h1 {
+        font-size: 26px;
+        margin-top: 22px;
+      }
+      .phone .bp p {
+        font-size: 13.5px;
+        margin: 12px 0 0;
+      }
+      .phone .form {
+        width: auto;
+        padding: 28px 24px;
+      }
+      .col {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        width: 380px;
+      }
+      .col .lbl {
+        font: 600 11px var(--mono);
+        color: var(--muted);
+        margin-top: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="doc">
+      <section id="login">
+        <div class="cap">
+          <span class="tag p1">P1</span><span class="tag ask">이름 · 로고는 사용자 확정 전</span>
+          <h2>로그인 — 1440 × 860</h2>
+          <p>
+            지금 구조(왼쪽 잉크 패널 + 오른쪽 폼)는 그대로. 바뀐 것: 제품 이름 "프로젝트 일정" →
+            "COMMAX Project", "P" 글자 → 막대 3개 로고, 장식 막대 → 작업 이름 · 오늘 선이 있는 작은
+            일정표(이 도구가 무엇인지 그림으로), 폼 아래 "계정이 없으면" 안내 한 줄.
+          </p>
+        </div>
+        <div class="login">
+          <div class="bp">
+            <div class="brand">
+              <div class="logo" data-logo="18" data-ink></div>
+              COMMAX Project
+            </div>
+            <div>
+              <h1>작업을 적으면<br />일정이 그려집니다</h1>
+              <p>
+                작업과 기간, 앞뒤 순서만 적으면 주말 · 공휴일을 건너 날짜를 계산하고 Gantt 차트로
+                그립니다. 앞 작업이 밀리면 뒤 작업도 함께 밀리고, 링크 하나로 모두가 같은 일정을
+                봅니다.
+              </p>
+              <div class="mini" aria-hidden="true" data-mini></div>
+            </div>
+            <small>COMMAX 연구소 · 설치 없이 브라우저에서</small>
+          </div>
+          <div class="fp">
+            <div class="form">
+              <h2>로그인</h2>
+              <p>연구소 업무 시스템 계정 그대로 로그인합니다.</p>
+              <div class="fl">이메일</div>
+              <div class="in focus">pm@example.com</div>
+              <div class="fl">비밀번호</div>
+              <div class="in" style="letter-spacing: 3px">••••••••</div>
+              <div class="go">로그인</div>
+              <div class="help">
+                계정이 없거나 비밀번호를 잊었다면 <a href="#">연구소 업무 시스템</a>에서 해결합니다
+                — 여기서는 계정을 따로 만들지 않아요.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="shell">
+        <div class="cap">
+          <span class="tag p1">P1</span><span class="tag ask">DESIGN.md 벗어남 — 접힌 띠</span>
+          <h2>틀 — 사이드바 두 모습 · 로고</h2>
+          <p>
+            목록 화면은 지금처럼 232px 사이드바. 편집 화면은 표 + 차트에 가로 폭이 전부 필요해 56px
+            띠로 접는다(펼침 버튼으로 되돌림, 선택은 이 브라우저에 기억). 메뉴는 "일정" 하나.
+          </p>
+        </div>
+        <div class="row">
+          <div class="box" style="width: 520px">
+            <aside class="side">
+              <div class="brand">
+                <div class="logo" data-logo="18" style="width: 32px; height: 32px"></div>
+                COMMAX Project
+              </div>
+              <nav class="nav">
+                <a href="#"><span data-ic="gantt"></span>일정</a>
+              </nav>
+              <div class="user">
+                <div class="av">P</div>
+                <div style="flex: 1; min-width: 0"><b>PM 계정</b><span>pm@example.com</span></div>
+                <span data-ic="out" style="color: var(--sub)"></span>
+              </div>
+            </aside>
+            <div class="body">
+              <div class="sk" style="width: 90px; height: 10px"></div>
+              <div class="sk" style="width: 120px; height: 24px"></div>
+              <div class="skc"></div>
+            </div>
+          </div>
+          <div class="box" style="width: 380px">
+            <aside class="rail">
+              <div class="logo" data-logo="18" style="width: 32px; height: 32px"></div>
+              <a href="#"><span data-ic="gantt"></span>일정</a>
+              <span class="tg" title="메뉴 펼치기"><span data-ic="cright"></span></span>
+              <div class="av" style="margin-top: auto; width: 32px; height: 32px; font-size: 12px">
+                P
+              </div>
+            </aside>
+            <div class="body">
+              <div class="sk" style="width: 200px; height: 22px"></div>
+              <div class="skc" style="height: 330px; margin-top: 14px"></div>
+            </div>
+          </div>
+          <div class="spec">
+            <h3>로고 — 어긋난 막대 3개</h3>
+            <div class="lg">
+              <div
+                class="logo"
+                data-logo="36"
+                style="width: 64px; height: 64px; border-radius: 18px"
+              ></div>
+              <div class="logo" data-logo="18" style="width: 32px; height: 32px"></div>
+              <div
+                class="logo"
+                data-logo="10"
+                style="width: 16px; height: 16px; border-radius: 5px"
+              ></div>
+              <span class="num" style="font-size: 11px; color: var(--muted)"
+                >64 · 32 · 16(파비콘)</span
+              >
+            </div>
+            <div class="on-ink">
+              <div
+                class="logo"
+                data-logo="18"
+                data-ink
+                style="width: 32px; height: 32px; background: #fff"
+              ></div>
+              COMMAX Project
+            </div>
+            <p>
+              Gantt 막대가 순서대로 이어지는 모양. 잉크 바탕에 흰 막대(로그인 패널에서는 반대로).
+              색은 쓰지 않는다 — 색은 상태 · 강조에만 쓴다는 DESIGN.md 방향대로. 이름은 16px / 700,
+              "COMMAX" 와 "Project" 를 같은 굵기로.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="states">
+        <div class="cap">
+          <span class="tag p1">P1</span>
+          <h2>로그인 오류 3가지 · 좁은 화면(390px)</h2>
+          <p>
+            오류 문구와 상자 모양은 지금 그대로(굵은 한 줄 + 설명 한 줄). 좁은 화면에서는 소개
+            패널이 위로 올라가고 작은 일정표는 숨긴다.
+          </p>
+        </div>
+        <div class="row">
+          <div class="col">
+            <span class="lbl">401 — 이메일 · 비밀번호 틀림</span>
+            <div class="err"><b>이메일 또는 비밀번호가 올바르지 않습니다</b></div>
+            <span class="lbl">403 — 임시 비밀번호</span>
+            <div class="err">
+              <b>연구소 업무 시스템에서 임시 비밀번호를 먼저 바꿔 주세요.</b>연구소 업무 시스템에
+              로그인해 비밀번호를 바꾼 뒤, 바꾼 비밀번호로 여기서 다시 로그인하세요.
+            </div>
+            <span class="lbl">503 — 로그인 확인 서버 응답 없음</span>
+            <div class="err">
+              <b>연구소 업무 시스템 로그인 확인이 되지 않습니다.</b>연구소 업무 시스템이 잠시
+              응답하지 않아요. 잠시 뒤 다시 시도해 주세요.
+            </div>
+          </div>
+          <div class="phone">
+            <div class="bp">
+              <div class="brand">
+                <div class="logo" data-logo="18" data-ink></div>
+                COMMAX Project
+              </div>
+              <h1>작업을 적으면<br />일정이 그려집니다</h1>
+              <p>앞 작업이 밀리면 뒤 작업도 함께 밀리고, 링크 하나로 모두가 같은 일정을 봅니다.</p>
+            </div>
+            <div class="form">
+              <h2>로그인</h2>
+              <p>연구소 업무 시스템 계정 그대로 로그인합니다.</p>
+              <div class="fl">이메일</div>
+              <div class="in">pm@example.com</div>
+              <div class="fl">비밀번호</div>
+              <div class="in" style="letter-spacing: 3px">••••••••</div>
+              <div class="err"><b>이메일 또는 비밀번호가 올바르지 않습니다</b></div>
+              <div class="go">로그인</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const IC = {
+        gantt: '<path d="M5 6h9M9 12h10M7 18h7" stroke-width="3"/>',
+        out: '<path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/>',
+        cright: '<path d="m9 6 6 6-6 6"/>',
+      };
+      const ic = (n, s = 17) =>
+        `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${IC[n]}</svg>`;
+      const logo = (s, c) =>
+        `<svg width="${s}" height="${s}" viewBox="0 0 18 18" fill="${c}"><rect x="1" y="2.5" width="9" height="3" rx="1"/><rect x="4.5" y="7.5" width="9" height="3" rx="1"/><rect x="8" y="12.5" width="9" height="3" rx="1"/></svg>`;
+      document
+        .querySelectorAll("[data-logo]")
+        .forEach(
+          (e) => (e.innerHTML = logo(+e.dataset.logo, "ink" in e.dataset ? "#1A1D23" : "#fff")),
+        );
+      document.querySelectorAll("[data-ic]").forEach((e) => {
+        e.style.display = "inline-flex";
+        e.innerHTML = ic(e.dataset.ic);
+      });
+      // 로그인 패널의 작은 일정표 — [이름, 왼쪽 %, 폭 %, 완료 비율] · 폭 0 = 마일스톤
+      const M = [
+        ["요구사항 정의", 0, 26, 1],
+        ["회로 · 기구 설계", 26, 24, 0.8],
+        ["설계 검토", 50, 0, 0],
+        ["시제품 제작", 52, 26, 0],
+        ["검증 시험", 70, 24, 0],
+        ["양산 승인", 95, 0, 0],
+      ];
+      document.querySelector("[data-mini]").innerHTML =
+        `<div class="hd"><span>11월</span><span>12월</span><span>1월</span><span>2월</span></div>` +
+        M.map(
+          ([n, l, w, d]) =>
+            `<div class="rw"><span>${n}</span><div>${w ? `<div class="b" style="left:${l}%;width:${w}%"><i style="width:${d * 100}%"></i></div>` : `<div class="m" style="left:calc(${l}% - 5px)"></div>`}<div class="t" style="left:44%"></div></div></div>`,
+        ).join("");
+      const show = new URLSearchParams(location.search).get("show");
+      if (show) {
+        document.querySelectorAll("section").forEach((s) => {
+          if (s.id !== show) s.style.display = "none";
+        });
+        document.querySelector(".doc").style.paddingTop = "0";
+      }
+    </script>
+  </body>
+</html>
