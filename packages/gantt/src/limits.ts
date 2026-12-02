@@ -2,6 +2,9 @@
 
 export const ID_MAX_LENGTH = 36;
 export const NAME_MAX_LENGTH = 200;
+export const OWNER_MAX_LENGTH = 40;
+export const NOTE_MAX_LENGTH = 2000;
+export const CATEGORY_MAX_LENGTH = 20;
 export const DURATION_MAX = 10_000;
 export const LAG_LIMIT = 10_000;
 export const SORT_KEY_MAX_LENGTH = 255;
@@ -28,6 +31,36 @@ export function isStorableText(value: string): boolean {
 /** 작업 이름 — 0~200자, 저장할 수 있는 글자만 */
 export function isValidName(value: unknown): value is string {
   return typeof value === "string" && value.length <= NAME_MAX_LENGTH && isStorableText(value);
+}
+
+/** 담당 — 1~40자, 저장할 수 있는 글자만 (빈 글자는 "없음"이 아니라 오류 — 없음은 null) */
+export function isValidOwner(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length >= 1 &&
+    value.length <= OWNER_MAX_LENGTH &&
+    isStorableText(value)
+  );
+}
+
+/** 비고 — 1~2000자, 저장할 수 있는 글자만. 줄바꿈 허용 (빈 글자는 오류 — 없음은 null) */
+export function isValidNote(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length >= 1 &&
+    value.length <= NOTE_MAX_LENGTH &&
+    isStorableText(value)
+  );
+}
+
+/** 구분 — 1~20자, 저장할 수 있는 글자만 (빈 글자는 오류 — 없음은 null) */
+export function isValidCategory(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length >= 1 &&
+    value.length <= CATEGORY_MAX_LENGTH &&
+    isStorableText(value)
+  );
 }
 
 export function isValidDuration(value: unknown): value is number {

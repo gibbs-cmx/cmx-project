@@ -1,9 +1,9 @@
 /**
- * 증분 계산 — 바뀐 작업에서 의존성으로 닿는 후행 작업과 그 상위 요약 작업만 다시 계산한다 (DOMAIN.md 4.3장).
+ * 증분 계산 — 바뀐 작업(과 그 하위)에서 의존성으로 닿는 후행 작업(요약이면 그 하위)과 상위 요약 작업만 다시 계산한다 (DOMAIN.md 4.3장).
  * 결과는 같은 입력의 전체 계산(schedule)과 같아야 한다.
  */
 
-import { buildIndex, computeTask, dependentsOf, orderEdges } from "./compute";
+import { buildIndex, computeTask, dependentsOf, descendantsOf, orderEdges } from "./compute";
 import { topologicalSort } from "./graph";
 import type { ScheduleInput, ScheduleOutput, ScheduleResult, ScheduledTask } from "./types";
 import { validateSchedule } from "./validate";
@@ -42,7 +42,11 @@ export function reschedule(
       stack.push(id);
     }
   };
-  for (const id of changedTaskIds) mark(id);
+  // 바뀐 작업의 하위도 — 요약에 걸린 선행 조건 · 상위가 바뀌면 하위 리프의 조건이 바뀐다
+  for (const id of changedTaskIds) {
+    mark(id);
+    if (index.tasks.has(id)) for (const d of descendantsOf(index, id)) mark(d);
+  }
   for (const id of index.tasks.keys()) if (!previous.has(id)) mark(id);
   while (stack.length > 0) {
     for (const next of dependentsOf(index, stack.pop()!)) mark(next);

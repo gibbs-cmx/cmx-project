@@ -70,12 +70,13 @@ describe("outdentCommands — 내어쓰기 (Q6)", () => {
     });
   });
 
-  it("의존성이 걸린 작업 + 뒤 형제가 있으면 적용 때 Q2 로 막힌다", () => {
+  it("의존성이 걸린 작업 + 뒤 형제가 있으면 요약 의존성이 된다 (Q2, 2026-12-01 수정안)", () => {
     const withDep = build([link("p3", "q")], base);
     const { commands } = ok(outdentCommands(withDep, "p3"));
-    // p3 뒤에 p4 가 있으므로 p4 가 p3 아래로 들어가야 하는데 p3 에는 의존성이 있다
-    const r = applyCommands(withDep, commands);
-    expect(r).toMatchObject({ ok: false, error: { code: "PARENT_HAS_DEPENDENCIES" } });
+    // p3 뒤에 p4 가 있으므로 p4 가 p3 아래로 들어가고, p3 → q 는 요약 의존성이 된다
+    const after = applied(applyCommands(withDep, commands)).state;
+    expect(taskOf(after, "p4").parentId).toBe("p3");
+    expect(after.dependencies.map((d) => d.id)).toEqual(["p3_q"]);
   });
 });
 
@@ -178,7 +179,8 @@ describe("property — 내어쓰기", () => {
         }
         const a = applyCommands(s, r.commands);
         if (!a.ok) {
-          expect(a.error.code).toBe("PARENT_HAS_DEPENDENCIES");
+          // 뒤 형제가 내어쓴 작업 아래로 들어가며 조상 · 자손 사이 의존성이나 내포 순환이 생길 때만 (2026-12-01 수정안)
+          expect(["HIERARCHY_DEPENDENCY", "DEPENDENCY_CYCLE"]).toContain(a.error.code);
           return;
         }
         expect(order(a.state)).toEqual(order(s));

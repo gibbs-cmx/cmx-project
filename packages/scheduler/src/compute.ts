@@ -43,11 +43,30 @@ export function buildIndex(input: ScheduleInput): ScheduleIndex {
   return { tasks, children, incoming, successors };
 }
 
-/** 계산 순서를 정하는 간선 — 선행 → 후행, 하위 → 상위. 검증된 입력이면 비순환이다 */
+/**
+ * 계산 순서를 정하는 간선 — 선행 → 후행(과 후행이 요약이면 그 하위 전부), 하위 → 상위.
+ * 요약에 걸린 선행 조건은 하위 리프에 걸리므로 하위도 선행 뒤에 계산해야 한다. 검증된 입력이면 비순환이다
+ */
 export function dependentsOf(index: ScheduleIndex, id: string): string[] {
-  const result = [...(index.successors.get(id) ?? [])];
+  const result: string[] = [];
+  for (const succ of index.successors.get(id) ?? []) {
+    result.push(succ);
+    result.push(...descendantsOf(index, succ));
+  }
   const parentId = index.tasks.get(id)?.parentId;
   if (parentId != null) result.push(parentId);
+  return result;
+}
+
+/** 모든 깊이의 하위 작업 id (자기 자신 제외) */
+export function descendantsOf(index: ScheduleIndex, id: string): string[] {
+  const result: string[] = [];
+  const stack = [...(index.children.get(id) ?? [])];
+  while (stack.length > 0) {
+    const cid = stack.pop()!;
+    result.push(cid);
+    stack.push(...(index.children.get(cid) ?? []));
+  }
   return result;
 }
 
@@ -63,14 +82,21 @@ export function computeTask(
   return childIds ? rollup(id, childIds, lookup) : computeLeaf(index, id, lookup);
 }
 
-/** 리프 작업 — auto 는 max(0, 선행 조건), manual 은 정한 start 를 유지하고 어긴 의존성을 적는다 */
+/**
+ * 리프 작업 — auto 는 max(0, 선행 조건), manual 은 정한 start 를 유지하고 어긴 의존성을 적는다.
+ * 선행 조건 = 자기에게 걸린 의존성 + 모든 조상 요약 작업에 걸린 의존성 (DOMAIN.md 4.1)
+ */
 function computeLeaf(
   index: ScheduleIndex,
   id: string,
   lookup: (id: string) => ScheduledTask,
 ): ScheduledTask {
   const task = index.tasks.get(id)!;
-  const deps = index.incoming.get(id) ?? [];
+  const deps = [...(index.incoming.get(id) ?? [])];
+  for (let p = task.parentId; p !== null; p = index.tasks.get(p)!.parentId) {
+    deps.push(...(index.incoming.get(p) ?? []));
+  }
+  deps.sort((a, b) => cmp(a.id, b.id));
   const required = deps.map((d) => {
     const pred = lookup(d.predecessorId);
     return (d.type === "FS" ? pred.end : pred.start) + d.lag;

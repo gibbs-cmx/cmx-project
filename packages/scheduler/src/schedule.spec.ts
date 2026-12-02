@@ -269,10 +269,18 @@ describe("schedule — 잘못된 입력", () => {
     });
   });
 
-  it("요약 작업에 걸린 의존성은 오류", () => {
+  it("요약 작업에 걸린 의존성은 계산한다 (2026-12-01 수정안 — 예전에는 오류)", () => {
     const r = schedule({
       tasks: [task("s"), task("a", { parentId: "s" }), task("b")],
       dependencies: [dep("s", "b")],
+    });
+    expect(span(ok(r), "b")).toEqual([1, 2]);
+  });
+
+  it("자기 하위와의 의존성은 오류", () => {
+    const r = schedule({
+      tasks: [task("s"), task("a", { parentId: "s" })],
+      dependencies: [dep("s", "a")],
     });
     expect(r.ok).toBe(false);
   });

@@ -67,11 +67,13 @@ describe("CreateTask", () => {
     );
   });
 
-  it("의존성이 걸린 작업 아래에는 만들 수 없다 (Q2)", () => {
-    const s = build([create("a", "V"), create("b", "W"), link("a", "b")]);
-    const e = failed(applyCommand(s, create("c", "V", { parentId: "a" })));
-    expect(e).toMatchObject({ code: "PARENT_HAS_DEPENDENCIES", taskId: "a" });
-    expect(e.message).toContain("의존성");
+  it("의존성이 걸린 작업 아래에도 만들 수 있다 — 요약 의존성이 된다 (Q2, 2026-12-01 수정안)", () => {
+    const s = build([create("a", "V", { duration: 3 }), create("b", "W"), link("a", "b")]);
+    const r = applied(applyCommand(s, create("c", "V", { parentId: "a", duration: 2 })));
+    const after = computed(r.state).state;
+    // a 의 끝은 이제 하위 c 의 끝(11-17) — b 는 그 다음 날
+    expect(taskOf(after, "a").endDate).toBe("2026-11-17");
+    expect(taskOf(after, "b").startDate).toBe("2026-11-18");
   });
 });
 
@@ -217,11 +219,36 @@ describe("MoveTask", () => {
     ).toBe("INVALID_PARENT");
   });
 
-  it("오류 — 의존성이 걸린 작업 아래로 (Q2) · 같은 sortKey", () => {
-    expect(
-      failed(applyCommand(base, { type: "MoveTask", taskId: "a1", parentId: "b", sortKey: "V" }))
-        .code,
-    ).toBe("PARENT_HAS_DEPENDENCIES");
+  it("의존성이 걸린 작업 아래로 옮길 수 있다 (Q2, 2026-12-01 수정안)", () => {
+    const r = applied(
+      applyCommand(base, { type: "MoveTask", taskId: "a1", parentId: "b", sortKey: "V" }),
+    );
+    expect(taskOf(r.state, "a1").parentId).toBe("b");
+  });
+
+  it("오류 — 옮기면 의존성이 조상 · 자손 사이가 됨 · 내포 순환 (2026-12-01 수정안)", () => {
+    // b → c 인데 c 를 b 아래로
+    const e = failed(
+      applyCommand(base, { type: "MoveTask", taskId: "c", parentId: "b", sortKey: "V" }),
+    );
+    expect(e).toMatchObject({ code: "HIERARCHY_DEPENDENCY", taskId: "c", dependencyId: "b_c" });
+    // c → b → a(요약) 인데 c 를 a 아래로 옮기면 c 가 b 뒤여야 하면서 b 보다 먼저
+    const s = build([
+      create("a", "V"),
+      create("a1", "V", { parentId: "a" }),
+      create("b", "W"),
+      create("c", "X"),
+      link("b", "a"),
+      link("c", "b"),
+    ]);
+    const e2 = failed(
+      applyCommand(s, { type: "MoveTask", taskId: "c", parentId: "a", sortKey: "W" }),
+    );
+    expect(e2.code).toBe("DEPENDENCY_CYCLE");
+    expect(e2.message).toContain("옮기면 의존성이 순환합니다");
+  });
+
+  it("오류 — 같은 sortKey", () => {
     expect(
       failed(applyCommand(base, { type: "MoveTask", taskId: "c", parentId: null, sortKey: "W" }))
         .code,
@@ -260,13 +287,19 @@ describe("IndentTask", () => {
     });
   });
 
-  it("오류 — 위 형제가 없음 · 위 형제에 의존성 (Q2)", () => {
+  it("오류 — 위 형제가 없음. 위 형제에 의존성이 있어도 들여쓸 수 있다 (Q2, 2026-12-01 수정안)", () => {
     const s = build([create("a", "V"), create("b", "W"), create("c", "X"), link("a", "c")]);
     expect(failed(applyCommand(s, { type: "IndentTask", taskId: "a" })).code).toBe(
       "NO_PREVIOUS_SIBLING",
     );
+    const r = applied(applyCommand(s, { type: "IndentTask", taskId: "b" }));
+    expect(taskOf(r.state, "b").parentId).toBe("a");
+  });
+
+  it("오류 — 들여쓰면 자기 선행의 하위가 됨 (HIERARCHY_DEPENDENCY)", () => {
+    const s = build([create("a", "V"), create("b", "W"), link("a", "b")]);
     expect(failed(applyCommand(s, { type: "IndentTask", taskId: "b" })).code).toBe(
-      "PARENT_HAS_DEPENDENCIES",
+      "HIERARCHY_DEPENDENCY",
     );
   });
 });
@@ -337,13 +370,45 @@ describe("AddDependency · UpdateDependency · RemoveDependency", () => {
     );
   });
 
-  it("오류 — 자기 자신 · 같은 쌍(타입이 달라도) · 요약 작업 · 없는 작업 · 같은 id", () => {
+  it("요약 작업에도 걸 수 있다 — 선행 · 후행 (2026-12-01 수정안)", () => {
+    const pc = applied(applyCommand(base, link("p", "c")));
+    expect(pc.changedTaskIds).toEqual(["c"]);
+    const cp = applied(applyCommand(base, link("c", "p")));
+    expect(cp.changedTaskIds).toEqual(["p"]);
+    // c 가 끝난 뒤 p 의 하위 p1 이 시작한다 (a 2일 → b → c: c 는 11-19, p1 은 11-20)
+    const after = computed(cp.state).state;
+    expect(taskOf(after, "c").startDate).toBe("2026-11-19");
+    expect(taskOf(after, "p1").startDate).toBe("2026-11-20");
+    expect(taskOf(after, "p").startDate).toBe("2026-11-20");
+  });
+
+  it("요약 ↔ 하위 내포를 거치는 순환도 막는다 (p1 → a → b → c → p)", () => {
+    const s = build([link("p1", "a")], base);
+    const e = failed(applyCommand(s, link("c", "p")));
+    expect(e.code).toBe("DEPENDENCY_CYCLE");
+    expect(e.taskIds).toEqual(expect.arrayContaining(["p", "p1", "a", "b", "c"]));
+  });
+
+  it("요약에 걸린 의존성을 manual 하위가 어기면 그 하위에 위반 표시", () => {
+    const s = build(
+      [
+        create("m", "Z", { parentId: "p", mode: "manual", manualStart: "2026-11-16" }),
+        link("c", "p"),
+      ],
+      base,
+    );
+    const r = computed(s);
+    expect(r.violations["m"]).toEqual(["c_p"]);
+    expect(r.violations["p"]).toBeUndefined();
+  });
+
+  it("오류 — 자기 자신 · 같은 쌍(타입이 달라도) · 조상 · 자손 · 없는 작업 · 같은 id", () => {
     expect(failed(applyCommand(base, link("a", "a"))).code).toBe("SELF_DEPENDENCY");
     expect(
       failed(applyCommand(base, { ...link("a", "b", "SS"), dependencyId: "other" })).code,
     ).toBe("DUPLICATE_DEPENDENCY_PAIR");
-    expect(failed(applyCommand(base, link("p", "c"))).code).toBe("SUMMARY_DEPENDENCY");
-    expect(failed(applyCommand(base, link("c", "p"))).code).toBe("SUMMARY_DEPENDENCY");
+    expect(failed(applyCommand(base, link("p", "p1"))).code).toBe("HIERARCHY_DEPENDENCY");
+    expect(failed(applyCommand(base, link("p1", "p"))).code).toBe("HIERARCHY_DEPENDENCY");
     expect(failed(applyCommand(base, link("a", "zz"))).code).toBe("TASK_NOT_FOUND");
     expect(failed(applyCommand(base, { ...link("a", "c"), dependencyId: "a_b" })).code).toBe(
       "DUPLICATE_DEPENDENCY_ID",

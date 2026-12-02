@@ -9,10 +9,16 @@ import {
   DURATION_MAX,
   LAG_LIMIT,
   NAME_MAX_LENGTH,
+  NOTE_MAX_LENGTH,
+  CATEGORY_MAX_LENGTH,
+  OWNER_MAX_LENGTH,
   isValidDuration,
   isValidId,
   isValidLag,
   isValidName,
+  isValidNote,
+  isValidCategory,
+  isValidOwner,
   isValidProgress,
 } from "./limits";
 import { invalidCommand } from "./messages";
@@ -45,6 +51,18 @@ const FIELD_RULES: Record<string, FieldRule> = {
     check: isValidName,
     message: `작업 이름은 ${NAME_MAX_LENGTH}자까지 쓸 수 있고, 저장할 수 없는 글자(NUL 등)는 넣을 수 없습니다.`,
   },
+  owner: {
+    check: (v) => v === null || isValidOwner(v),
+    message: `담당은 1~${OWNER_MAX_LENGTH}자로 적고(없으면 null), 저장할 수 없는 글자(NUL 등)는 넣을 수 없습니다.`,
+  },
+  note: {
+    check: (v) => v === null || isValidNote(v),
+    message: `비고는 1~${NOTE_MAX_LENGTH}자로 적고(없으면 null), 저장할 수 없는 글자(NUL 등)는 넣을 수 없습니다.`,
+  },
+  category: {
+    check: (v) => v === null || isValidCategory(v),
+    message: `구분은 1~${CATEGORY_MAX_LENGTH}자로 적고(없으면 null), 저장할 수 없는 글자(NUL 등)는 넣을 수 없습니다.`,
+  },
   mode: {
     check: (v) => SCHEDULE_MODES.some((m) => m === v),
     message: "모드는 auto 또는 manual 이어야 합니다.",
@@ -67,11 +85,11 @@ const FIELD_RULES: Record<string, FieldRule> = {
 const SPECS: Record<GanttCommandType, { required: string[]; optional: string[] }> = {
   CreateTask: {
     required: ["taskId", "parentId", "sortKey"],
-    optional: ["name", "mode", "duration", "progress", "manualStart"],
+    optional: ["name", "mode", "duration", "progress", "manualStart", "owner", "note", "category"],
   },
   UpdateTask: {
     required: ["taskId"],
-    optional: ["name", "mode", "duration", "progress", "startDate"],
+    optional: ["name", "mode", "duration", "progress", "startDate", "owner", "note", "category"],
   },
   MoveTask: { required: ["taskId", "parentId", "sortKey"], optional: [] },
   IndentTask: { required: ["taskId"], optional: [] },

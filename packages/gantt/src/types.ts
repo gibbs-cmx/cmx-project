@@ -21,6 +21,12 @@ export interface GanttTask {
   duration: number;
   /** 진척률 0~100 정수 */
   progress: number;
+  /** 담당 — 자유 글자 1~40자. 없으면 필드가 없다 (DOMAIN.md 3장). 계산에 쓰지 않는다 */
+  owner?: string;
+  /** 비고 — 자유 글자 1~2000자(줄바꿈 허용). 없으면 필드가 없다 (DOMAIN.md 3장). 계산에 쓰지 않는다 */
+  note?: string;
+  /** 구분 — 자유 글자 1~20자(막대 색 · 범례에 쓴다). 없으면 필드가 없다 (DOMAIN.md 3장). 계산에 쓰지 않는다 */
+  category?: string;
   /** manual 이면 사용자가 정한 시작일(근무일로 맞춘 값), auto 면 null */
   manualStart: string | null;
   /** 계산값 — 시작일 */
@@ -67,10 +73,16 @@ export interface CreateTaskCommand {
   duration?: number;
   progress?: number;
   manualStart?: string | null;
+  /** 담당 — 1~40자. null · 생략 = 없음 */
+  owner?: string | null;
+  /** 비고 — 1~2000자. null · 생략 = 없음 */
+  note?: string | null;
+  /** 구분 — 1~20자. null · 생략 = 없음 */
+  category?: string | null;
 }
 
 /**
- * 작업 고치기 — 준 필드만. startDate 를 주면 manual 로 바뀌고 manualStart = 그 날짜(비근무일이면 그 뒤 첫 근무일) (Q1 · Q5).
+ * 작업 고치기 — 준 필드만. owner · note · category 는 null 이면 지운다 (이름처럼 요약 작업에도 줄 수 있다). startDate 를 주면 manual 로 바뀌고 manualStart = 그 날짜(비근무일이면 그 뒤 첫 근무일) (Q1 · Q5).
  * mode 를 manual 로만 바꾸면 manualStart = 지금 계산된 시작일, auto 로 바꾸면 manualStart = null.
  * 요약 작업은 name 만 고칠 수 있다.
  */
@@ -82,6 +94,10 @@ export interface UpdateTaskCommand {
   duration?: number;
   progress?: number;
   startDate?: string;
+  owner?: string | null;
+  note?: string | null;
+  /** 구분 — 1~20자. null · 생략 = 없음 */
+  category?: string | null;
 }
 
 /** 순서 바꾸기 · 다른 상위로 옮기기 */
@@ -158,11 +174,15 @@ export const GANTT_ERROR_CODES = [
   "NO_PREVIOUS_SIBLING",
   /** 최상위 작업이라 내어쓸 수 없음 (outdentCommands) */
   "NO_PARENT",
-  /** 의존성이 걸린 작업을 요약 작업으로 만드는 command (Q2) */
+  /** 더는 내지 않는다 (2026-12-01 수정안 — 의존성이 걸린 작업도 요약 작업이 될 수 있다). 화면 코드가 참조해 남겨 둔다 */
   "PARENT_HAS_DEPENDENCIES",
   "SELF_DEPENDENCY",
   "DUPLICATE_DEPENDENCY_PAIR",
+  /** 더는 내지 않는다 (2026-12-01 수정안 — 요약 작업에도 의존성을 걸 수 있다). 화면 코드가 참조해 남겨 둔다 */
   "SUMMARY_DEPENDENCY",
+  /** 자기 조상 · 자손과의 의존성 — 의존성을 더하거나, 옮기기 · 들여쓰기로 그런 관계가 생길 때 */
+  "HIERARCHY_DEPENDENCY",
+  /** 의존성 순환 (요약 ↔ 하위 내포를 거치는 순환 포함) — 의존성을 더하거나 옮기기 · 들여쓰기로 생길 때 */
   "DEPENDENCY_CYCLE",
   /** 일정 시작일 · 공휴일 날짜 형식 오류 */
   "INVALID_CALENDAR",

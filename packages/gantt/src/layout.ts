@@ -86,7 +86,8 @@ function taskNotFound(taskId: string): GanttError {
 /**
  * 내어쓰기 (DOMAIN 5.1, Q6) — 상위 작업 바로 뒤의 형제가 되고, 그 뒤에 있던 형제들은 내어쓴 작업의 하위로
  * (기존 하위 뒤에 순서대로) 들어간다. 화면 행 순서는 그대로다.
- * 최상위 작업이면 NO_PARENT. 내어쓴 작업에 의존성이 있고 뒤 형제가 있으면 적용할 때 PARENT_HAS_DEPENDENCIES 로 막힌다 (Q2).
+ * 최상위 작업이면 NO_PARENT. 내어쓴 작업에 의존성이 있고 뒤 형제가 있으면 요약 의존성이 된다 (Q2, 2026-12-01 수정안).
+ * 그 결과 조상 · 자손 사이 의존성이나 순환이 생기면 적용할 때 HIERARCHY_DEPENDENCY · DEPENDENCY_CYCLE 로 막힌다.
  */
 export function outdentCommands(
   state: Pick<GanttState, "tasks">,
